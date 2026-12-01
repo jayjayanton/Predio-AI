@@ -4,15 +4,15 @@ Product scope revised 30 November 2026. [Project overview](../README.md)
 
 ## Product decision and scope
 
-PredioAI answers a question about a specific Quito property. Given the parcel boundary, municipal record, a matching Informe de Regulación Metropolitana (IRM) and an authorized drawing, what can the owner or architect establish about the existing footprint and a proposed extension? Municipal comparisons depend on the parcel identity and the evidence available for each check.
+PredioAI starts with one Quito homeowner or individual property owner looking up their lot. A parcel number or map selection is enough to open the cadastral record. A drawing becomes relevant when the owner, often with an independent architect or small local practice, wants to measure a footprint or test a proposed extension. Municipal comparisons depend on the parcel identity, the matching Informe de Regulación Metropolitana (IRM) and the evidence available for each check.
 
 The drawing tools originated in a home-improvement pilot. Lengths, closed-contour perimeters and areas, editable proposal polygons and footprint placement carry forward. PredioAI measures source geometry directly from supported vector PDF/CAD. It does not run a trained room-recognition model. Interior room interpretation, finish measurements and material takeoffs belong to [Obra Métrica](https://jayjayanton.github.io/ObraMetrica/).
 
 | User | Decision PredioAI supports |
 | --- | --- |
-| Quito owner | Which parcel and cadastral record describe this property, and which questions must I resolve before pursuing an extension? |
-| Architect | Does the proposed footprint fit on this lot, and which reviewed IRM parameters appear to constrain it? |
-| Developer or real estate team | Which parcels merit a closer look after reviewing cadastral records, mapped evidence and planning constraints? |
+| Homeowner or individual property owner | Which parcel and cadastral record describe my property, and which questions should I take to my architect? |
+| Independent architect or small practice supporting the owner | Does the proposed footprint fit on this lot, and which reviewed IRM parameters appear to constrain it? |
+| Users with several parcels (secondary workflow) | Which saved properties should I compare using cadastral records and mapped evidence? |
 
 Today the user can review a property sheet and preliminary numeric checks on screen, export a selected portfolio to CSV and export study geometry. A future parcel feasibility report could combine identification, measurements, placement assumptions, constraints and missing sources. Any time savings or improved decision quality remain hypotheses for a real-project pilot.
 

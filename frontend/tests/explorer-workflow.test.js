@@ -124,10 +124,16 @@ test('clearing discovery cancels overview and PUGS and ignores late responses',a
   assert.equal(container.querySelector('.advanced-pugs-filter'),null);
 });
 
-test('the homepage leads to the parcel lookup and retains direct routes to the map and footprint study', async () => {
+test('a homeowner can start with a parcel identifier and reach the lookup, map or footprint study', async () => {
   await click('Inicio');
   const home = container.querySelector('.product-overview');
   const primary = home.querySelector('.po-button-primary');
+  const hero = primary.closest('section');
+  const lookupCopy = hero.querySelector('.po-hero-description').textContent;
+  assert.match(lookupCopy, /propietari[oa]|(?:tu|una) (?:casa|vivienda)|tu hogar/i);
+  assert.match(lookupCopy, /número de predio|clave catastral/i);
+  assert.match(lookupCopy, /sin (?:un )?plano|no (?:tengas|tienes|necesitas) planos/i);
+  assert.match(hero.querySelector('.po-hero-footnote').textContent, /arquitect[oa] independiente|estudio pequeño/i);
   assert.match(primary.textContent, /consultar.*predio/i);
   assert.match(home.querySelector('h1').textContent, /predio/i);
   assert.match(home.textContent, /Quito/);
@@ -166,5 +172,9 @@ test('the homepage distinguishes the footprint scenario, official plan requests 
   assert.equal(handoff.href, 'https://jayjayanton.github.io/ObraMetrica/');
   assert.equal(handoff.target, '_blank');
   assert.ok(handoff.relList.contains('noopener'));
-  assert.match(handoff.closest('section').textContent, /materiales/i);
+  const estimateCopy = handoff.closest('section').textContent;
+  assert.match(estimateCopy, /materiales/i);
+  assert.match(estimateCopy, /una? (?:sol[oa] )?(?:ambiente|habitación|cuarto|baño|cocina)/i);
+  assert.match(estimateCopy, /varios ambientes|varias habitaciones|varios cuartos/i);
+  assert.match(estimateCopy, /profesional|equipo|contratista|arquitect[oa]|constructora/i);
 });

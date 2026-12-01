@@ -47,12 +47,12 @@ export default function ProductOverview({onExplore, onConsult, onBlueprints, onA
       <div className="po-hero-copy">
         <p className="po-eyebrow">DISTRITO METROPOLITANO DE QUITO</p>
         <h1 id="po-hero-title">Conoce tu predio.<br/><em>Evalúa una ampliación.</em></h1>
-        <p className="po-hero-description">Consulta el catastro de Quito, ubica la construcción en el lote y compara una propuesta con los retiros y la ocupación que indica tu Informe de Regulación Metropolitana (IRM).</p>
+        <p className="po-hero-description">¿Tienes una casa o un terreno en Quito? Con tu número de predio o clave catastral puedes ver cuánto mide el terreno y dónde están sus límites. Puedes empezar aunque todavía no tengas planos.</p>
         <div className="po-hero-actions">
           <button type="button" className="po-button po-button-primary" onClick={onConsult}>Consultar mi predio <Arrow/></button>
           <button type="button" className="po-button po-button-secondary" onClick={onExplore}>Explorar el mapa <Arrow/></button>
         </div>
-        <p className="po-hero-footnote">Busca por número de predio o clave catastral. También puedes comparar terrenos por parroquia en el mapa.</p>
+        <p className="po-hero-footnote">Si eres arquitecto independiente o trabajas en un estudio pequeño, usa la ficha para revisar una posible ampliación con el propietario.</p>
       </div>
       <ParcelExample/>
     </section>
@@ -61,8 +61,8 @@ export default function ProductOverview({onExplore, onConsult, onBlueprints, onA
       <div className="po-section-heading"><h2 id="po-workflow-title">¿Cuánto espacio ocuparía tu proyecto?</h2></div>
       <ol className="po-steps po-home-steps">
         <li><span className="po-step-number" aria-hidden="true">01</span><h3>Identifica el terreno</h3><p>Revisa los linderos en el mapa, las áreas registradas y las diferencias entre las fuentes municipales.</p></li>
-        <li><span className="po-step-number" aria-hidden="true">02</span><h3>Mide la huella</h3><p>Abre tu plano en PDF o CAD. Confirma la escala, mide longitudes y perímetros, y dibuja el polígono de la ampliación.</p></li>
-        <li><span className="po-step-number" aria-hidden="true">03</span><h3>Contrasta la propuesta con el IRM</h3><p>Ubica la huella en el predio. Confirma los linderos, retiros y áreas computables para revisar la ocupación y las condiciones pendientes con tu arquitecto.</p></li>
+        <li><span className="po-step-number" aria-hidden="true">02</span><h3>Mide la huella de tu casa</h3><p>La huella es la superficie del terreno que ocupa la construcción en planta baja. Si tienes un plano, confirma su escala y dibuja el contorno de la ampliación.</p></li>
+        <li><span className="po-step-number" aria-hidden="true">03</span><h3>Revisa la propuesta con el IRM</h3><p>El Informe de Regulación Metropolitana (IRM) indica qué parte del terreno puedes ocupar y qué distancia debes dejar hasta los linderos. Revisa esos datos con tu arquitecto al ubicar la ampliación.</p></li>
       </ol>
       <button type="button" className="po-pilot-link" onClick={onBlueprints}>Estudiar la huella de mi plano <Arrow/></button>
       <p className="po-workflow-note">La revisión es preliminar. La aprobación de un proyecto corresponde al Municipio de Quito.</p>
@@ -80,7 +80,7 @@ export default function ProductOverview({onExplore, onConsult, onBlueprints, onA
     </section>
 
     <section className="po-companion" aria-labelledby="po-companion-title">
-      <div><h2 id="po-companion-title">¿Vas a cotizar acabados por ambiente?</h2><p>En Obra Métrica puedes revisar habitaciones, calcular cantidades de materiales y preparar un presupuesto con tus precios.</p></div>
+      <div><h2 id="po-companion-title">¿Vas a cotizar acabados por ambiente?</h2><p>Con Obra Métrica puedes cotizar el piso de una habitación con tus propios precios. Los contratistas y equipos de presupuestos de constructoras también pueden medir varios ambientes y calcular las cantidades de materiales para la obra.</p></div>
       <a className="po-button po-button-secondary" href={OBRA_METRICA_URL} target="_blank" rel="noopener noreferrer">Abrir Obra Métrica <Arrow diagonal/></a>
     </section>
     <button type="button" className="po-pilot-link" onClick={onAnalytics}>Ver la hoja de ruta de analítica predial <Arrow/></button>
