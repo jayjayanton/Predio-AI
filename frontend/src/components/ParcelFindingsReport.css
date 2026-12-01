@@ -1,0 +1,34 @@
+.predio-report-trigger { margin: .75rem 0; }
+body:has(> .predio-report-preview) > :not(.predio-report-preview) { display: none !important; }
+.predio-report-preview { padding: clamp(12px, 4vw, 48px); min-height: 100vh; background: #edf1ed; color: #173e35; }
+.predio-report-actions, .predio-findings-report { max-width: 800px; margin: 0 auto; box-sizing: border-box; }
+.predio-report-actions { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; }
+.predio-report-actions .primary-action { width: auto; margin: 0; }
+.predio-findings-report { background: white; padding: clamp(20px, 5vw, 52px); border: 1px solid #c6d5cd; font: 16px/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
+.predio-findings-report header { border-bottom: 2px solid #326854; padding-bottom: 16px; }
+.predio-findings-report header p { margin: 0; }
+.predio-findings-report h1 { margin: 6px 0; color: #173e35; font: 400 clamp(30px, 5vw, 46px)/1.12 Georgia, serif; }
+.predio-findings-report h2 { margin: 25px 0 8px; font: 600 20px/1.3 system-ui, sans-serif; }
+.predio-findings-report ul { padding-left: 1.3em; margin: 0; }
+.predio-findings-report li + li { margin-top: .4em; }
+.predio-report-evidence, .predio-report-checks { display: block; margin: 0; }
+.predio-report-evidence div, .predio-report-checks div { padding: .5em 0; border-bottom: 1px solid #dbe3dc; }
+.predio-report-evidence div { display: grid; grid-template-columns: minmax(9rem, .8fr) 1.2fr; gap: 12px; }
+.predio-findings-report dt { font-weight: 600; }
+.predio-findings-report dd { margin: 0; }
+.predio-report-observations textarea { width: 100%; min-height: 6em; box-sizing: border-box; resize: vertical; padding: 10px; font: inherit; }
+.predio-report-print-note { display: none; white-space: pre-wrap; }
+.predio-findings-report footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #a9bfb0; color: #40564c; font-size: 14px; }
+@media (max-width: 500px) {
+  .predio-report-evidence div { display: block; }
+}
+@media print {
+  body:has(> .predio-report-preview) { margin: 0 !important; background: white; overflow: visible !important; }
+  .predio-report-preview, .predio-findings-report { display: block; padding: 0; border: 0; min-height: 0; max-width: none; background: white; color: black; }
+  .predio-findings-report { font-size: 10.5pt; }
+  .predio-findings-report h1 { font-size: 23pt; }
+  .predio-findings-report h2 { font-size: 14pt; break-after: avoid; }
+  .predio-report-actions, .predio-report-observations textarea { display: none !important; }
+  .predio-report-print-note { display: block; }
+  .predio-report-evidence div, .predio-report-checks div, .predio-findings-report li { break-inside: avoid; }
+}

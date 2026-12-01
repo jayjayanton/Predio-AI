@@ -65,7 +65,7 @@ export default function ProductOverview({onExplore, onConsult, onBlueprints, onA
         <li><span className="po-step-number" aria-hidden="true">03</span><h3>Revisa la propuesta con el IRM</h3><p>El Informe de Regulación Metropolitana (IRM) indica qué parte del terreno puedes ocupar y qué distancia debes dejar hasta los linderos. Revisa esos datos con tu arquitecto al ubicar la ampliación.</p></li>
       </ol>
       <button type="button" className="po-pilot-link" onClick={onBlueprints}>Estudiar la huella de mi plano <Arrow/></button>
-      <p className="po-workflow-note">La revisión es preliminar. La aprobación de un proyecto corresponde al Municipio de Quito.</p>
+      <p className="po-workflow-note">Después de consultar tu predio o revisar un plano, elige «Crear informe de hallazgos» para añadir tus observaciones y guardar un PDF. La revisión es preliminar. La aprobación de la ampliación corresponde al Municipio de Quito.</p>
     </section>
 
     <section className="po-plan-request" aria-labelledby="po-plan-request-title">

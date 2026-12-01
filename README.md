@@ -6,7 +6,7 @@ PredioAI helps Quito homeowners and individual property owners understand their 
 
 For a kitchen extension, PredioAI helps answer how much of the lot the addition would occupy and whether it reaches a reviewed setback. Once you choose a floor finish, you need to know how many square metres of tile to order. That room-by-room measurement and materials workflow is the focus of Obra Métrica. Its intended users range from an individual planning one room or an independent contractor pricing a job to an estimating team in a larger construction firm. [Open Obra Métrica](https://jayjayanton.github.io/ObraMetrica/).
 
-The pilot reads vector PDF paths with PyMuPDF and CAD entities with ezdxf, then measures the geometry at a user-confirmed scale. A scanned sheet can serve as a visual reference. It supplies no selectable vector boundaries on its own. Parcel placement and comparisons use Shapely and pyproj. The viewer supports standalone plan inspection. A linked parcel and reviewed inputs enable preliminary municipal comparisons. Current outputs include an on-screen summary, portfolio CSV, local footprint JSON and proposed-placement GeoJSON. A formal feasibility report and independent dimensional verification remain future work.
+The pilot reads vector PDF paths with PyMuPDF and CAD entities with ezdxf, then measures the geometry at a user-confirmed scale. A scanned sheet can serve as a visual reference. It supplies no selectable vector boundaries on its own. Parcel placement and comparisons use Shapely and pyproj. The viewer supports standalone plan inspection. A linked parcel and reviewed inputs enable preliminary municipal comparisons. Current outputs include a printable findings report, an on-screen document summary, portfolio CSV, local footprint JSON and proposed-placement GeoJSON. Independent dimensional verification remains a pilot objective.
 
 [Open PredioAI](https://jayjayanton.github.io/Predio-AI/) · [Methods](docs/ARCHITECTURAL_ANALYSIS_METHODOLOGY.md) · [Pilot validation](docs/PILOT_VALIDATION.md) · [Deployment](DEPLOYMENT.md)
 
@@ -24,6 +24,12 @@ The interface is in Spanish and the initial municipal-data scope is Quito's Dist
 | Analítica (`#analitica`) | Inspect the roadmap for parcel scoring and segmentation |
 
 Direct links and reloads of `#planos` open the document workspace. Drawing inspection can begin before a predio or IRM is available. After inspection, the drawing stays visible and **Resumen documental** opens on request. Only the user can identify which source contour represents the footprint. The geometry and tallies are preliminary until independently checked.
+
+### Print a findings report for one property
+
+Select a property in **Mi predio**, or inspect a drawing in **Planos y huella**, then choose **Crear informe de hallazgos**. A homeowner can start with a cadastral record alone. Add observations for the reader, review the figures and outstanding questions, then select **Imprimir / Guardar PDF** and choose a printer or a PDF destination in the browser.
+
+For an extension study, check the difference between the area recorded for the property and the footprint measured from the drawing. Where the study has current IRM or placement evidence, the report identifies the available findings and flags the missing inputs. It is a preliminary record to discuss with the architect. Municipal approval and independent verification follow their own processes.
 
 ## Optional multi-parcel portfolios and sequential IRM review
 
@@ -195,7 +201,7 @@ The response distinguishes `single_zone`, `multiple_zones`, `no_intersection`, `
 | Direction | Evidence to collect | Status |
 | --- | --- | --- |
 | Ground-footprint validation | Compare independently checked dimensions, parcel placement and proposed occupation for an authorized Quito case | Proposed pilot |
-| Parcel feasibility summary for export | Tie parcel ID, drawing scale, existing/proposed areas, reviewed municipal parameters and outstanding questions to sources | Future deliverable |
+| Parcel findings report | Ask an owner and architect to trace the printed figures to the cadastral record, drawing and reviewed IRM | Browser print/PDF available for pilot review |
 | Parcel scoring and segmentation | Validate criteria, weights, missing-data handling and the usefulness of comparison groups | Exploratory roadmap |
 
 ## Design and UX
