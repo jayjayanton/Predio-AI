@@ -1,8 +1,10 @@
-# PredioAI — home-intervention review workflow
+# PredioAI — Quito parcel, footprint and IRM review
+
+The existing document API accepts renovation activities for compatibility. PredioAI uses plan geometry to study a building footprint in the context of its Quito parcel. Room classification, finishes and material quantities belong to [Obra Métrica](https://jayjayanton.github.io/ObraMetrica/).
 
 ## Working user journey
 
-1. Open **Analizar planos**. A predio lookup is optional for document inspection; users can link municipal context when they have the identifier.
+1. Look up the Quito parcel in **Mi predio** (`#predio`) or locate it on the map (`#explorar`). Open **Planos y huella** to study the footprint. A direct visit to `#planos` also permits inspecting a drawing before its parcel is known.
 2. Choose **Casa** or **Departamento**, an intervention category and the relevant activities.
 3. Upload an authorized architectural **PDF, DXF or DWG**, or a **ZIP** containing separate drawings. The visual studio can start without a predio or IRM for any valid activity. The server converts DWG before extraction and reports conversion limitations.
 4. Submit to **`POST /api/documents/analyze`** with **`review_scope=drawing_study`**. A ZIP produces an inventory and one selected drawing; choose another entry to inspect it separately. The backend returns extraction evidence and supported geometry, with units and measurements unverified. The separate API default `document_review` retains the prerequisites below.
@@ -145,20 +147,16 @@ coordinates to them.
 | Local JSON and proposed WGS84 GeoJSON | Available; source-labelled unverified study geometry, not technical reports or reopenable projects |
 | Illustrative exterior volume | Available from a selected source contour and applied scale; height/roof are editable assumptions |
 | On-screen inspection summary | Available; does not contain verified quantities or a compliance verdict |
-| Verified scale/units and physical lengths/surfaces | Planned |
-| Architectural element recognition and geometry corrections | Planned |
+| Independent validation of footprint scale, lengths and area | Proposed pilot |
+| Room classification and finish quantities | Product scope of Obra Métrica |
 | Automatic building/raster-footprint recognition or accepting a drawn proposal as an established source footprint | Not implemented; direct proposal polygon drawing is available separately |
 | Durable project saving, collaboration and final technical certification | Not implemented |
-| Revision tracking, dependent recalculation and traceable technical exports | Planned |
+| Revision history and a shareable parcel feasibility report | Future work |
 | Automated material quantities, costs or construction approval | Not provided |
 
 ## Next validation milestone
 
-Use an authorized real PDF, DXF or DWG and a manually verified reference. Begin with
-one floor-finish task: confirm that the required geometry is available, establish
-units/scale against reliable dimensions, then compare the calculated
-surface with the reference. Record omissions and corrections before expanding
-to painting or more complex work.
+Use an authorized Quito drawing with a closed exterior ground footprint and independently checked dimensions. Compare its scaled perimeter and area with the reference. With a matching parcel and IRM, record placement assumptions, existing and proposed occupation, reviewed setbacks and any missing inputs.
 
 For a demonstration without private files, open **Ver plano de ejemplo**,
 choose **cm** in **Medidas** and click **Aplicar unidad**. In **Figuras**, draw a
@@ -175,11 +173,7 @@ editing assumptions. Returning to the source shows that its geometry and
 measurements have not changed. The illustration resets with contour, view,
 file or scale changes.
 
-Painting requires verified wall heights and opening dimensions as well as
-lengths. A plan's scale label alone does not establish scale accuracy; selecting
-an entire wall does not establish damaged area. Existing drawings also need to
-be compared with the building's current condition. These checks describe the
-measurement-development milestone, not functionality already completed.
+For an existing room, the same geometry tools can still measure a valid contour. Gross floor area alone does not determine a finish order. Use Obra Métrica for the room-level scope and material takeoff.
 
 See [document inspection](DOCUMENT_ANALYSIS.md) for API limits and
 [architectural methodology](../docs/ARCHITECTURAL_ANALYSIS_METHODOLOGY.md) for

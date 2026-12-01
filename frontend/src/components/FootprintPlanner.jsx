@@ -51,7 +51,7 @@ function LocalFootprintPreview({snapshot, shapeChecks = []}) {
       <rect x={extent[0]} y={extent[1]} width={extent[2]} height={extent[3]} fill={`url(#${gridId})`}/>
       <path d={localSvgPath(snapshot.footprint)} fill={`${color('existing-footprint', '#4e967b')}35`} fillRule="evenodd" stroke={color('existing-footprint', '#286653')} strokeWidth="2" vectorEffect="non-scaling-stroke"/>
       {(snapshot.shapes || []).map(shape => <path key={shape.id} d={localSvgPath(shape.geometry)} fill={shape.role === 'extension' ? `${color(shape.id, '#d5934a')}45` : '#7886a733'}
-        stroke={shape.role === 'extension' ? color(shape.id, '#b46e2b') : '#667593'} strokeWidth="1.8" strokeDasharray={shape.role === 'extension' ? '6 4' : undefined} fillRule="evenodd" vectorEffect="non-scaling-stroke"><title>{shape.label || (shape.role === 'extension' ? 'Ampliación' : 'Mobiliario')}{checksById.get(shape.id)?.status === 'conflict' ? ' · Conflicto con el retiro revisado' : ''}</title></path>)}
+        stroke={shape.role === 'extension' ? color(shape.id, '#b46e2b') : '#667593'} strokeWidth="1.8" strokeDasharray={shape.role === 'extension' ? '6 4' : undefined} fillRule="evenodd" vectorEffect="non-scaling-stroke"><title>{shape.label || (shape.role === 'extension' ? 'Ampliación' : 'Referencia')}{checksById.get(shape.id)?.status === 'conflict' ? ' · Conflicto con el retiro revisado' : ''}</title></path>)}
       <g stroke="#35544c" strokeWidth="1.2" vectorEffect="non-scaling-stroke"><path d={`M ${-maxDimension * .018} 0 H ${maxDimension * .018} M 0 ${-maxDimension * .018} V ${maxDimension * .018}`}/></g>
     </svg>
     <div className="footprint-preview-dimensions"><span>Extensión del conjunto <strong>{fmt(width)} × {fmt(height)} m</strong></span><span>Origen local <strong>0, 0</strong></span></div>
@@ -214,7 +214,7 @@ export default function FootprintPlanner({snapshot, parcel = null, parcelPropert
         <button type="button" key={tab} className={activeTab === tab ? 'is-active' : ''} aria-pressed={activeTab === tab} onClick={() => update({activeTab: tab})}><span>{number}</span>{label}</button>)}</nav>
       <div className="footprint-metrics" aria-live="polite"><div><span>Huella existente</span><strong>{fmt(existingArea)} <small>m²</small></strong></div>
         <div><span>Área añadida por ampliación</span><strong>{fmt(result?.metrics?.extension_added_m2)} <small>m²</small></strong><small>Sin duplicar solapes</small></div>
-        <div><span>Huella geométrica resultante</span><strong>{fmt(result?.metrics?.combined_footprint_m2)} <small>m²</small></strong><small>Mobiliario excluido</small></div>
+        <div><span>Huella geométrica resultante</span><strong>{fmt(result?.metrics?.combined_footprint_m2)} <small>m²</small></strong><small>Figuras de referencia excluidas</small></div>
       </div>
       <div className={`footprint-limits-status${envelopeShown ? ` is-${envelope.status}` : ''}`} role="status">
         <div><span className="footprint-eyebrow">LÍMITES DEL IRM</span><strong>{envelope?.status === 'ready' ? 'Retiros visibles y avisos activos'
@@ -227,9 +227,9 @@ export default function FootprintPlanner({snapshot, parcel = null, parcelPropert
       </div>
 
       {activeTab === 'footprint' && <div className="footprint-preview-grid"><LocalFootprintPreview snapshot={snapshot} shapeChecks={shapeChecks}/><div className="footprint-preview-detail">
-        <span className="footprint-eyebrow">TU PROPUESTA</span><h4>La misma escala, en cada vista</h4><p>El contorno conserva sus huecos interiores. Las figuras marcadas como ampliación se suman a la ocupación; las mesas y otros muebles solo ayudan a visualizar el espacio.</p>
-        <div className="footprint-legend"><span><i className="is-existing"/>Huella existente</span><span><i className="is-extension"/>Ampliación</span><span><i className="is-furniture"/>Mobiliario</span></div>
-        <p className="footprint-item-count"><strong>{extensions.length}</strong> {extensions.length === 1 ? 'figura de ampliación' : 'figuras de ampliación'} · <strong>{(snapshot.shapes || []).length - extensions.length}</strong> de mobiliario</p>
+        <span className="footprint-eyebrow">TU PROPUESTA</span><h4>La misma escala, en cada vista</h4><p>El contorno conserva sus huecos interiores. El estudio suma a la ocupación las figuras marcadas como ampliación. Las demás sirven de referencia en el plano.</p>
+        <div className="footprint-legend"><span><i className="is-existing"/>Huella existente</span><span><i className="is-extension"/>Ampliación</span><span><i className="is-furniture"/>Referencia</span></div>
+        <p className="footprint-item-count"><strong>{extensions.length}</strong> {extensions.length === 1 ? 'figura de ampliación' : 'figuras de ampliación'} · <strong>{(snapshot.shapes || []).length - extensions.length}</strong> de referencia</p>
         {snapshot.source?.approximate && <p className="footprint-fine">El contorno contiene curvas aproximadas por segmentos.</p>}
         <label className="footprint-check-label"><input type="checkbox" checked={draft.fullGroundFootprint} onChange={event => update({fullGroundFootprint: event.target.checked})}/><span>El contorno representa la planta baja y contiene toda la ocupación existente del terreno.</span></label>
         <p className="footprint-fine">Esta confirmación permite comparar la ocupación con el COS cuando haya un IRM correspondiente. Revisa que no falten otros bloques o construcciones.</p>

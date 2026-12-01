@@ -123,3 +123,48 @@ test('clearing discovery cancels overview and PUGS and ignores late responses',a
   assert.equal(mapIds().length,0);assert.equal(container.querySelectorAll('[data-predio-id]').length,0);
   assert.equal(container.querySelector('.advanced-pugs-filter'),null);
 });
+
+test('the homepage leads to the parcel lookup and retains direct routes to the map and footprint study', async () => {
+  await click('Inicio');
+  const home = container.querySelector('.product-overview');
+  const primary = home.querySelector('.po-button-primary');
+  assert.match(primary.textContent, /consultar.*predio/i);
+  assert.match(home.querySelector('h1').textContent, /predio/i);
+  assert.match(home.textContent, /Quito/);
+  assert.match(home.textContent, /IRM/);
+  assert.match(home.textContent, /preliminar/i);
+  await act(async () => primary.click());
+  assert.equal(window.location.hash, '#predio');
+  assert.ok(container.querySelector('#predio'), 'parcel lookup is ready');
+  for (const [label, route] of [
+    ['Explorar el mapa', '#explorar'],
+    ['Estudiar la huella de mi plano', '#planos'],
+    ['Ver la hoja de ruta de analítica predial', '#analitica'],
+  ]) {
+    await click('Inicio');
+    await click(label);
+    assert.equal(window.location.hash, route);
+  }
+});
+
+test('the homepage distinguishes the footprint scenario, official plan requests and interior material estimates', async () => {
+  await click('Inicio');
+  const home = container.querySelector('.product-overview');
+  const example = home.querySelector('figure');
+  const metrics = example.querySelector('dl');
+  assert.match(example.textContent, /ficticio/i);
+  assert.match(metrics.textContent, /80 m²/);
+  await click('Con ampliación');
+  assert.match(metrics.textContent, /92 m²/);
+  assert.match(metrics.textContent, /300 m²/);
+  await click('Actual');
+  assert.match(metrics.textContent, /80 m²/);
+  const request = home.querySelector('details a[href*="pam.quito.gob.ec"]');
+  assert.equal(new URL(request.href).searchParams.get('codtt'), '240');
+  assert.match(request.closest('details').textContent, /representante/);
+  const handoff = [...home.querySelectorAll('a')].find(link => /Obra Métrica/i.test(link.textContent));
+  assert.equal(handoff.href, 'https://jayjayanton.github.io/ObraMetrica/');
+  assert.equal(handoff.target, '_blank');
+  assert.ok(handoff.relList.contains('noopener'));
+  assert.match(handoff.closest('section').textContent, /materiales/i);
+});

@@ -3,7 +3,7 @@ const WORK_ACTIVITIES = {
   maintenance: [['paint_walls','Pintar paredes'],['paint_ceiling','Pintar techo'],['waterproof','Impermeabilizar'],['renew_finishes','Renovar acabados']],
   remodel: [['replace_floor','Cambiar acabado de piso'],['remodel_bathroom','Remodelar baño'],['remodel_kitchen','Remodelar cocina'],['change_layout','Cambiar distribución']],
   structural: [['modify_structural_wall','Modificar muro estructural'],['modify_slab','Modificar losa']],
-  expansion: [['expand_room','Ampliar habitación'],['new_space','Construir nuevo espacio'],['add_floor','Añadir piso']],
+  expansion: [['new_space','Construir nuevo espacio'],['expand_room','Ampliar habitación'],['add_floor','Añadir piso']],
 };
 
 import React, { useEffect, useState } from 'react';
@@ -16,6 +16,7 @@ import DrawingLocationPanel from './components/DrawingLocationPanel.jsx';
 import FootprintPlanner from './components/FootprintPlanner.jsx';
 import ResidentialSimulator from './ResidentialSimulator.jsx';
 import ProductOverview from './components/ProductOverview.jsx';
+import { OBRA_METRICA_URL } from './productLinks.js';
 import SelectionPage from './components/SelectionPage.jsx';
 import AnalyticsRoadmap from './components/AnalyticsRoadmap.jsx';
 import { SELECTION_KEY, SELECTION_LIMIT, parseSelection, selectionRecord, mergeSelection } from './selection.js';
@@ -141,7 +142,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const titles = { home: 'Entiende tus planos. Prepara tu reforma.', explore: 'Explorar predios', property: 'Mi predio', blueprints: 'Analizar planos', selection: 'Mi selección', analytics: 'Próxima etapa: analítica' };
+    const titles = { home: 'Predios y ampliaciones en Quito', explore: 'Explorar predios de Quito', property: 'Mi predio en Quito', blueprints: 'Planos y huella', selection: 'Mi selección', analytics: 'Próxima etapa: analítica' };
     document.title = `PredioAI | ${titles[page]}`;
     window.scrollTo({top: 0, behavior: 'auto'});
     document.getElementById('main-content')?.focus({preventScroll: true});
@@ -386,8 +387,8 @@ export default function App() {
   const [irmPdf, setIrmPdf] = useState(null);
   // OPTIONAL WORKFLOW SELECTORS — BEGIN
   const [buildingType, setBuildingType] = useState('house');
-  const [workType, setWorkType] = useState('repair');
-  const [activities, setActivities] = useState(['repair_wall']);
+  const [workType, setWorkType] = useState('expansion');
+  const [activities, setActivities] = useState(['new_space']);
   // These are document-inspection requirements, not a municipal permit decision.
   const irmRequired = requiresIrm(workType, activities);
   // OPTIONAL WORKFLOW SELECTORS — END
@@ -1172,10 +1173,10 @@ export default function App() {
       <header className="header">
         <button type="button" className="brand app-header-brand" aria-label="PredioAI · Inicio" onClick={() => navigate('home')}>
           <span className="brand-mark" aria-hidden="true"><svg width="24" height="26" viewBox="0 0 24 26" fill="none"><path d="M3 7 12 2l9 5v12l-9 5-9-5V7Z" stroke="currentColor" strokeWidth="1.5"/><path d="m3 7 9 5 9-5M12 12v12M7.5 4.5l9 5v12" stroke="currentColor" strokeWidth="1.5"/></svg></span>
-          <span><strong>Predio<span>AI</span></strong><small>PLANOS Y PROPIEDAD</small></span>
+          <span><strong>Predio<span>AI</span></strong><small>ANÁLISIS PREDIAL</small></span>
         </button>
         <nav className="primary-nav" aria-label="Navegación principal">
-          {[['home','Inicio'],['blueprints','Analizar planos'],['property','Mi predio'],['explore','Explorar mapa'],['selection','Selección']].map(([key,label]) => <button key={key} type="button" className={page === key ? 'active' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}{key === 'selection' && <span className="nav-count">{savedParcels.length}</span>}{key === 'analytics' && <span className="nav-soon">Próxima etapa</span>}</button>)}
+          {[['home','Inicio'],['property','Mi predio'],['explore','Explorar mapa'],['blueprints','Planos y huella'],['selection','Selección']].map(([key,label]) => <button key={key} type="button" className={page === key ? 'active' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}{key === 'selection' && <span className="nav-count">{savedParcels.length}</span>}</button>)}
         </nav>
         <div className="header-context"><span>Quito, Ecuador</span><span className="version">Versión piloto</span></div>
       </header>
@@ -1187,15 +1188,20 @@ export default function App() {
       {isWorkspace && <>
       {loading && <div className="lookup-progress" role="status">{slowLookup ? 'El servicio está iniciándose o consultando fuentes municipales. La ficha aparecerá al terminar.' : 'Consultando la ficha del predio…'}</div>}
       <div className="workspace-context-bar">
-        <div className="workspace-breadcrumb"><span>Espacio de trabajo</span><span aria-hidden="true">/</span><strong>{audience === 'explorer' ? 'Explorar predios' : properties ? `Predio ${properties.n_predio}` : audience === 'remodeler' ? 'Planos de mi vivienda' : 'Ficha predial'}</strong></div>
-        <span className="workspace-stage">{audience === 'explorer' ? 'Consulta territorial' : audience === 'remodeler' ? 'Inspección experimental' : 'Información municipal'}</span>
+        <div className="workspace-breadcrumb"><span>Espacio de trabajo</span><span aria-hidden="true">/</span><strong>{audience === 'explorer' ? 'Explorar predios' : properties ? `Predio ${properties.n_predio}` : audience === 'remodeler' ? 'Planos y huella' : 'Ficha predial'}</strong></div>
+        <span className="workspace-stage">{audience === 'explorer' ? 'Consulta territorial' : audience === 'remodeler' ? 'Estudio de implantación' : 'Información municipal'}</span>
       </div>
       {page === 'property' && <div className="workspace-mode-switch" role="group" aria-label="Tipo de revisión">
-        <span>Revisar para</span>
+        <span>Revisar</span>
         <button type="button" aria-pressed={audience === 'developer'} className={audience === 'developer' ? 'active' : ''} onClick={() => { setAudience('developer'); setStep('property'); }}>Información urbanística</button>
-        <button type="button" onClick={() => navigate('blueprints')}>Planos de mi vivienda →</button>
+        <button type="button" onClick={() => navigate('blueprints')}>Estudiar una huella o ampliación →</button>
       </div>}
-      {page === 'blueprints' && <section className="blueprint-intro" aria-label="Análisis de planos"><div><p className="eyebrow">ESTUDIO DE TU VIVIENDA</p><h1>Tu plano. Tus ideas, a escala.</h1><p>Explora el dibujo, prueba la distribución de tus muebles y prepara una propuesta de ampliación. Añade el predio y su IRM cuando tengas los documentos correspondientes.</p></div><div className="studio-capabilities" aria-label="Herramientas del estudio"><span>01 <strong>Medir</strong></span><span>02 <strong>Proponer</strong></span><span>03 <strong>Implantar</strong></span><small>PDF · DXF · DWG · ZIP</small></div></section>}
+      {page === 'blueprints' && <section className="blueprint-intro" aria-labelledby="footprint-study-title">
+        <div>
+          <h1 id="footprint-study-title">Estudia la huella de tu construcción</h1>
+          <p>Confirma la escala del plano para medir un contorno o dibujar una ampliación. Vincula el predio de Quito para ubicar la propuesta en el mapa y comparar su ocupación y sus retiros con el IRM revisado.</p>
+        </div>
+      </section>}
       {audience !== 'explorer' && <nav className="workflow-nav" aria-label="Etapas del proyecto">
         {audience === 'developer' ? <>
           <button type="button" className={step === 'property' ? 'active' : ''} onClick={() => setStep('property')}>1 · Predio</button>
@@ -1206,7 +1212,7 @@ export default function App() {
           <button type="button" className={step === 'property' ? 'active' : ''} onClick={() => setStep('property')}>{properties ? 'Ver predio vinculado' : 'Vincular predio (opcional)'}</button>
         </>}
       </nav>}
-      {page === 'blueprints' && step === 'property' && <div className="plan-property-return"><p>Esta consulta agrega contexto municipal. Puedes inspeccionar tus planos aunque todavía no conozcas el número de predio.</p><button type="button" className="secondary" onClick={() => setStep('project')}>Continuar con mis planos →</button></div>}
+      {page === 'blueprints' && step === 'property' && <div className="plan-property-return"><p>Busca el predio al que corresponde el plano. También puedes volver al plano y medirlo antes de vincularlo al catastro.</p><button type="button" className="secondary" onClick={() => setStep('project')}>Continuar con mis planos →</button></div>}
       {audience === 'explorer' && <section id="predio-query-selector" className="development-search-criteria" aria-label="Criterios de exploración de terrenos">
         <div className="gis-search-heading">
           <div><span className="eyebrow">BÚSQUEDA TERRITORIAL</span><h1>Encuentra el predio que estás buscando.</h1></div>
@@ -1358,10 +1364,10 @@ export default function App() {
             QUITO · ECUADOR
           </div>
 
-          <h1>Una ficha.<br /><em>Más contexto.</em></h1>
+          <h1>Consulta tu predio<br /><em>en Quito.</em></h1>
 
           <p className="intro">
-            Consulta los datos catastrales y reúne la evidencia para evaluar un inmueble.
+            Busca por número de predio o clave catastral para ver su superficie, sus límites en el mapa y su información urbanística.
           </p>
 
           {/* PROPERTY SEARCH */}
@@ -2221,14 +2227,18 @@ export default function App() {
 
 
 
-          <button type="button" className="secondary" onClick={() => setStep('property')}>← Volver al predio</button>
+          {developerIrm && <p className="note">El estudio conserva el predio seleccionado. Si quieres comparar la huella con este IRM, vuelve a adjuntar el PDF en «Planos y huella».</p>}
+          <div className="report-actions">
+            <button type="button" className="primary-action" onClick={() => navigate('blueprints')}>Estudiar una ampliación en este predio →</button>
+            <button type="button" className="secondary" onClick={() => setStep('property')}>← Volver al predio</button>
+          </div>
         </section>
       )}
       {step === 'project' && audience === 'remodeler' && (
         <section className="workspace-page">
-          <div className="workspace-heading"><div><span className="eyebrow">PASO 1 · PLANOS Y ACTIVIDADES</span><h2>{properties ? `Planos del predio ${properties.n_predio}` : '¿Qué quieres revisar?'}</h2><p className="note">Elige una actividad, adjunta el plano y explora su contenido. {properties ? 'Comprueba que el archivo corresponda a esta propiedad.' : 'Aún no hay un predio vinculado; la inspección del archivo sigue disponible.'}</p></div><button type="button" className="secondary" onClick={() => setStep('property')}>{properties ? 'Ver predio vinculado' : 'Vincular predio'}</button></div>
+          <div className="workspace-heading"><div><span className="eyebrow">PASO 1 · PLANOS Y ACTIVIDADES</span><h2>{properties ? `Planos del predio ${properties.n_predio}` : 'Plano de la construcción'}</h2><p className="note">{properties ? 'Adjunta un plano que corresponda a este predio.' : 'Puedes empezar con un plano aunque todavía no tengas el número de predio o el IRM.'}</p></div><button type="button" className="secondary" onClick={() => setStep('property')}>{properties ? 'Ver predio vinculado' : 'Vincular predio'}</button></div>
           <div className="inspection-result-header">
-            <p>¿Quieres probar primero? Explora una vivienda ficticia, añade una mesa y compara sus dimensiones.</p>
+            <p>Prueba con un plano ficticio. Selecciona su contorno para medir la huella de la vivienda.</p>
             <button type="button" className="secondary" onClick={() => {
               inspectionController.current?.abort();
               inspectionRunId.current++;
@@ -2253,7 +2263,7 @@ export default function App() {
               <div className="project-setup-card">
                 <div className="project-setup-grid"><div className="project-activity-fields">
                 <div className="section-heading">TU PROYECTO <span>Estudio preliminar</span></div>
-                <p className="note">Elige la intervención que quieres explorar. Puedes empezar con el plano y completar la documentación después.</p>
+                <p className="note">Indica la intervención que estudiarás en el plano.</p>
 
                 {/* OPTIONAL WORK TYPE CONTROLS — BEGIN */}
                 <label htmlFor="building-type"><strong>Tipo de inmueble</strong></label>
@@ -2263,14 +2273,16 @@ export default function App() {
                   <option value="apartment">Departamento</option>
                 </select>
 
-                <label htmlFor="work-type"><strong>¿Qué trabajo desea realizar?</strong></label>
+                <label htmlFor="work-type"><strong>Intervención propuesta</strong></label>
                 <select id="work-type" value={workType}
                   onChange={(event) => { const next = event.target.value; updateDrawingActivity(next, [WORK_ACTIVITIES[next][0][0]]); }}>
-                  <option value="repair">Reparación (muro, techo, piso, etc.)</option>
-                  <option value="maintenance">Pintura y mantenimiento</option>
-                  <option value="remodel">Remodelación interior</option>
-                  <option value="structural">Modificación estructural</option>
                   <option value="expansion">Ampliación o nueva construcción</option>
+                  <option value="structural">Modificación estructural</option>
+                  <optgroup label="Otras intervenciones en el inmueble">
+                    <option value="repair">Reparación de muro, techo o piso</option>
+                    <option value="maintenance">Pintura y mantenimiento</option>
+                    <option value="remodel">Remodelación interior</option>
+                  </optgroup>
                 </select>
                 <fieldset className="project-activities">
                   <legend><strong>Actividades específicas (puede seleccionar varias)</strong></legend>
@@ -2287,12 +2299,15 @@ export default function App() {
                 </fieldset>
                 <p className="note">
                   {irmRequired
-                    ? 'Puedes visualizar esta propuesta sin IRM. Para contrastar cobertura, retiros y otros parámetros, incorpora el IRM correspondiente y revisa sus datos.'
-                    : 'Puedes inspeccionar, medir y probar figuras sin IRM. La revisión urbanística se activa con la información correspondiente.'}
+                    ? 'Puedes medir contornos a escala y dibujar la propuesta sin IRM. Para contrastar la ocupación del lote y los retiros, adjunta el IRM de este predio y revisa sus parámetros.'
+                    : 'Puedes medir contornos a escala sin IRM. Para la revisión urbanística, vincula el predio y revisa sus documentos.'}
                   {buildingType === 'apartment'
                     ? ' En departamentos también deben revisarse elementos comunes y reglas de propiedad horizontal cuando corresponda.'
                     : ''}
                 </p>
+                {(workType === 'maintenance' || workType === 'remodel' || activities.includes('repair_floor')) && (
+                  <p className="note obra-handoff">¿Necesitas cantidades de piso, pintura u otros acabados por ambiente? <a href={OBRA_METRICA_URL} target="_blank" rel="noopener noreferrer">Abrir Obra Métrica ↗</a></p>
+                )}
                 {/* OPTIONAL WORK TYPE CONTROLS — END */}
                 </div><div className="project-document-fields">
 
@@ -2350,7 +2365,7 @@ export default function App() {
                   />
                   {pdf && <p className="note">{isProjectPackage(pdf) ? 'Paquete seleccionado' : 'Plano seleccionado'}: {pdf.name}</p>}
                   <p className="note">PDF, DXF o DWG · máximo 15 MB. ZIP · máximo 30 MB, hasta 100 dibujos y 15 MB por dibujo. Conserva las carpetas del proyecto: podrás buscar y abrir cada archivo por su ruta.</p>
-                  <details className="upload-guidance"><summary>Formatos y ayuda para cargar archivos</summary><p className="note">El DWG se convierte en el servidor para inspeccionar la geometría compatible; la vista puede ser parcial. Los PDF escaneados pueden carecer de texto y líneas seleccionables; el reconocimiento de imágenes está pendiente.</p>
+                  <details className="upload-guidance"><summary>Formatos y ayuda para cargar archivos</summary><p className="note">El DWG se convierte en el servidor para inspeccionar la geometría compatible; la vista puede ser parcial. Para medir un PDF, usa un archivo con trazos vectoriales seleccionables. Una página compuesta solo por una imagen sirve como referencia documental.</p>
                   <p className="note">En iPhone: pulsa «Elegir archivo» y luego «Explorar» para buscar el DWG o ZIP en Archivos. Si lo tienes en otra aplicación, guárdalo primero en Archivos. El selector muestra todos los archivos para evitar que iOS oculte los DWG; PredioAI valida el formato después de seleccionarlo.</p></details>
                 </div>
 
@@ -2383,7 +2398,6 @@ export default function App() {
                   <details className="inspection document-inspection-details">
                     <summary>Información extraída de los documentos</summary>
                     <p>Actividades: {inspection.activities?.map(a => a.label).join(', ')}</p>
-                    <p className="note">Cantidades de trabajo: pendientes de medición verificada.</p>
                     {inspection.blueprint.package && <p>Paquete: {inspection.blueprint.package.filename}<br />Dibujo elegido: {inspection.blueprint.package.selected_entry}</p>}
                     <p>Planos: {inspection.blueprint.format?.toUpperCase()}
                       {selectedDocumentError ? ' · no se pudo inspeccionar este dibujo' : inspection.blueprint.pages
@@ -2406,8 +2420,7 @@ export default function App() {
                     {selectedDocumentError ? <p className="note">El paquete sigue disponible. Abre otro dibujo o vuelve a intentar la inspección del archivo elegido.</p> : <p className="note">
                       Se extrajo información preliminar de los documentos. El panel Medidas calcula
                       longitudes y áreas de contornos compatibles con la escala que confirmes.
-                      La identificación automática de muros, las cantidades de obra y la
-                      verificación integral de normativa siguen pendientes. La implantación permite contrastar únicamente los parámetros que revises.
+                      En la implantación puedes revisar la relación entre la huella, el lote y los parámetros que confirmes en el IRM.
                     </p>}
                   </details>
                 )}
@@ -2423,7 +2436,7 @@ export default function App() {
                 canOpen={Boolean(pdf && activities.length)}
                 onOpen={entry => inspect(entry)} />}
               {activePackage && inspectionError && <p className="error" role="alert">{inspectionError} Puedes volver a intentarlo o abrir otro dibujo del paquete.</p>}
-              {drawingExample ? <div className="inspection-result-header"><p role="status"><strong>Ejemplo interactivo · vivienda ficticia.</strong> Aplica centímetros en Medidas. Prueba una figura en la sala o selecciona «Huella de ejemplo» para preparar la implantación. «Área de ejemplo» mide 4,42 × 2,44 m. Este ejemplo no tiene predio ni IRM asociado.</p><button type="button" className="secondary" onClick={() => setDrawingExample(null)}>{inspection ? 'Volver a mi plano' : 'Cerrar ejemplo'}</button></div>
+              {drawingExample ? <div className="inspection-result-header"><p role="status"><strong>Ejemplo interactivo · vivienda ficticia.</strong> Aplica centímetros en Medidas. Selecciona «Huella de ejemplo» para preparar la implantación. «Área de ejemplo» mide 4,42 × 2,44 m. Este ejemplo no tiene predio ni IRM asociado.</p><button type="button" className="secondary" onClick={() => setDrawingExample(null)}>{inspection ? 'Volver a mi plano' : 'Cerrar ejemplo'}</button></div>
                 : inspection && <div className="inspection-result-header"><p role={selectedDocumentError ? 'alert' : 'status'}><strong>{selectedDocumentError ? 'No se pudo abrir este dibujo.' : blueprintConversion?.title || 'Archivo inspeccionado.'}</strong> {selectedDocumentError || blueprintConversion?.detail || 'Revisa el dibujo y sus capas antes de abrir el resumen.'}</p><button type="button" className="secondary" onClick={() => setStep('report')}>Ver resumen documental →</button></div>}
               {displayedDrawing?.drawing_views?.length
                 ? <BlueprintViewer key={`${displayedDrawing.package?.selected_entry || ''}:${displayedDrawing.filename}`} views={displayedDrawing.drawing_views} cadLayouts={displayedDrawing.cad_layouts || []} documentFormat={displayedDrawing.format} unitsCode={displayedDrawing.units_code} documentName={displayedDrawing.package?.selected_entry || displayedDrawing.filename}
@@ -2458,10 +2471,10 @@ export default function App() {
           <span className="eyebrow">PASO 2 · RESUMEN DOCUMENTAL</span>
           <h2>{properties ? `Revisión documental del predio ${properties.n_predio}` : 'Revisión de los documentos aportados'}</h2>
           {!properties && <p className="note">Sin vinculación catastral: este resumen corresponde únicamente a los archivos seleccionados.</p>}
-          <p className="note">Documentos, geometría y decisiones de tu estudio reunidos en un mismo lugar. Las propuestas y comprobaciones siguen siendo preliminares.</p>
+          <p className="note">Revisa el plano utilizado, la escala y la huella propuesta antes de contrastarlas con la ficha predial y el IRM.</p>
           <div className="report-grid">
             <div className="property"><h2>Documentos revisados</h2>{inspection.blueprint?.package && <p>Paquete: {inspection.blueprint.package.filename}<br />Dibujo elegido: {inspection.blueprint.package.selected_entry}</p>}<p>Plano: {inspection.blueprint?.filename || pdf?.name || 'Sin archivo'}</p><p>Formato: {inspection.blueprint?.format?.toUpperCase() || 'No disponible'}</p>{selectedDocumentError && <p className="error"><strong>No se pudo inspeccionar el dibujo.</strong> {selectedDocumentError}</p>}{blueprintConversion && <p><strong>{blueprintConversion.title}</strong> {blueprintConversion.detail}</p>}<p>IRM: {inspection.irm ? 'Adjuntado · campos candidatos sin verificar' : 'No adjuntado'}</p><p>Actividades: {inspection.activities?.map(a => a.label).join(', ') || 'No disponible'}</p></div>
-            <div className="property"><h2>Estado de mediciones</h2><p>Geometría: {inspection.blueprint?.drawing_views?.length || 0} vista(s) extraída(s)</p><p>Etiquetas originales extraídas: {inspection.blueprint?.drawing_views?.reduce((total, view) => total + (view.extraction?.rendered_text_elements ?? view.source_labels?.length ?? 0), 0) || 0} (sin verificar)</p>{inspection.blueprint?.cad_layouts?.length > 0 && <p>Presentaciones CAD: {inspection.blueprint.cad_layouts.map(layout => layout.name + (layout.displayed ? ' (disponible en el visor)' : ' (sin vista extraída)')).join(' · ')}. Estas presentaciones no identifican automáticamente pisos.</p>}{inspection.blueprint?.drawing_views?.some(view => hasPartialExtraction(view.extraction)) && <p><strong>Integridad de la vista: parcial.</strong> Consulta las omisiones indicadas en el visor.</p>}<p>Unidades y escala: {reportPlanning.snapshot?.scale?.metresPerUnit ? 'confirmadas por el usuario para el estudio; sin verificación en terreno' : 'pendientes de confirmar'}</p><p>Mediciones: revisa la selección y sus unidades en el plano. Costos: no calculados.</p><p>Conformidad municipal: no evaluada</p></div>
+            <div className="property"><h2>Estado de mediciones</h2><p>Geometría: {inspection.blueprint?.drawing_views?.length || 0} vista(s) extraída(s)</p><p>Etiquetas originales extraídas: {inspection.blueprint?.drawing_views?.reduce((total, view) => total + (view.extraction?.rendered_text_elements ?? view.source_labels?.length ?? 0), 0) || 0} (sin verificar)</p>{inspection.blueprint?.cad_layouts?.length > 0 && <p>Presentaciones CAD: {inspection.blueprint.cad_layouts.map(layout => layout.name + (layout.displayed ? ' (disponible en el visor)' : ' (sin vista extraída)')).join(' · ')}. Estas presentaciones no identifican automáticamente pisos.</p>}{inspection.blueprint?.drawing_views?.some(view => hasPartialExtraction(view.extraction)) && <p><strong>Integridad de la vista: parcial.</strong> Consulta las omisiones indicadas en el visor.</p>}<p>Unidades y escala: {reportPlanning.snapshot?.scale?.metresPerUnit ? 'confirmadas por el usuario para el estudio; sin verificación en terreno' : 'pendientes de confirmar'}</p><p>Revisa en el plano las longitudes, los perímetros y las áreas de los contornos seleccionados.</p><p>Para contrastar la propuesta con los parámetros revisados del IRM, abre el panel de implantación en el plano. La autorización de obra corresponde al municipio.</p></div>
           </div>
           {reportPlanning.snapshot && <section className="studio-report-study" aria-label="Estudio a escala">
             <div><p className="eyebrow">TU PROPUESTA</p><h3>Estudio a escala</h3><p>Conservado durante esta sesión. Vuelve al plano para editar las figuras o revisar la implantación.</p></div>
@@ -2511,7 +2524,7 @@ export default function App() {
 
       {/* FOOTER */}
 
-      <footer className="app-footer"><span><strong>PredioAI</strong> · Planos y contexto para tu reforma.</span><span>Quito · Versión piloto · Fuentes municipales identificadas</span></footer>
+      <footer className="app-footer"><span><strong>PredioAI</strong> · Análisis predial y estudios de ampliación.</span><span>Quito · Versión piloto · Fuentes municipales identificadas</span></footer>
 
     </div>
   );
