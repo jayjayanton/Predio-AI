@@ -14,7 +14,7 @@ The drawing tools originated in a home-improvement pilot. Lengths, closed-contou
 | Independent architect or small practice supporting the owner | Does the proposed footprint fit on this lot, and which reviewed IRM parameters appear to constrain it? |
 | Users with several parcels (secondary workflow) | Which saved properties should I compare using cadastral records and mapped evidence? |
 
-Today the user can review a property sheet and preliminary numeric checks on screen, export a selected portfolio to CSV and export study geometry. A future parcel feasibility report could combine identification, measurements, placement assumptions, constraints and missing sources. Any time savings or improved decision quality remain hypotheses for a real-project pilot.
+Owners can review the property sheet and preliminary checks on screen, then print a findings report with observations and outstanding evidence. The portfolio CSV and study geometry exports serve separate workflows. Any time savings or improved decision quality remain hypotheses for a real-project pilot.
 
 ## Existing foundation versus planned capabilities
 
@@ -38,7 +38,7 @@ Today the user can review a property sheet and preliminary numeric checks on scr
 | Automatic wall/room/roof classification | Not implemented |
 | Verified scale and architectural lengths/surfaces | Not implemented |
 | Independent validation of footprint measurements and reviewed placement | Proposed pilot |
-| Exportable parcel feasibility report | Future work |
+| Preliminary findings report | Available for browser printing or saving as PDF, with current study findings and user observations |
 | Persistent projects and collaboration | Unavailable in the current pilot |
 | Parcel scoring and unsupervised segmentation | Planned parallel analytics track |
 | Insurance/peritaje | Historical exploration outside the current parcel workflow |
@@ -57,7 +57,7 @@ The developer IRM parser runs locally in the browser. The remodeling/project doc
 6. **Validate measurement inputs.** Confirm the drawing view and revision, scale or units, availability of independent reference dimensions and evidence that the drawing depicts the actual footprint. Mark unknowns and conflicts explicitly.
 7. **Measure and study the layout.** The browser computes supported lengths and closed-boundary areas with the user's confirmed scale. Draw metric furniture and extension figures on the plan, reshape their corners and resize them as independent proposal overlays. Exact views retain their own scale/draft in the session; a replacement source starts without the previous view's calibration. A scale edit preserves the figures' metre dimensions but invalidates the footprint and requires their placement to be reviewed.
 8. **Extract and place a declared footprint.** Select a valid closed contour, confirm that it represents the ground footprint and retain its holes. Review the exported local geometry. When the actual predio is known, link it, place and orient the footprint without rescaling, and confirm the proposed placement. A first parcel link or later matching IRM attachment preserves the CAD study; the association remains a separate explicit declaration.
-9. **Compare reviewed evidence.** Review IRM candidates, documentary identity, scope, countable areas and parcel-edge classifications. Missing inputs and special conditions remain pending. The current outputs are preliminary numeric checks, a documentary summary and source-labelled JSON/GeoJSON. Independent validation and a parcel feasibility report remain future work.
+9. **Compare reviewed evidence.** Review IRM candidates, documentary identity, scope, countable areas and parcel-edge classifications. Missing inputs and special conditions remain pending. The browser can include available measurements and comparisons in a preliminary findings report. The documentary summary and source-labelled JSON/GeoJSON are also available. Independent validation remains pending.
 
 Use an in-app workspace. Do not send a user to a separate browser tab to inspect drawing geometry. Secure project persistence requires authentication, access controls, retention and deletion policies first.
 
@@ -210,7 +210,7 @@ For multiple heights, faces or roof planes, calculate each supported part separa
 | Property context | Predio/municipal review, discovery and comparison | Explainable scoring and unsupervised segmentation |
 | FastAPI document services | PDF/DXF extraction, local DWG conversion and bounded ZIP inventory with lazy member inspection | Versioned evidence profiles and secure project storage |
 | FastAPI planning service | Bounded local-metric polygon union, manual placement and reviewed IRM comparisons; proposed WGS84 export | Independent survey/architectural validation and broader municipal condition modelling |
-| Other services | Municipal/PUGS lookup and browser developer IRM parsing | Trace reviewed municipal parameters to their source in a future parcel report |
+| Other services | Municipal/PUGS lookup and browser developer IRM parsing | Validate reported municipal parameters against the property-specific IRM |
 
 Prefer PyMuPDF/vector PDF extraction and ezdxf/CAD entities before inference. Use geometry libraries for deterministic calculations. Introduce OCR or computer vision only for specific document types that need them and only after validation. Custom model training is not a default prerequisite. A future language assistant retrieves evidence and calls calculation tools; it never invents measurements or substitutes its own arithmetic for the authoritative engine.
 
@@ -260,9 +260,9 @@ def annotate_damage_future(profile, evidence, reviewer):
                                         calculate_indemnity=False)
 ```
 
-## Proposed parcel report
+## Preliminary findings report
 
-A future export would identify the Quito parcel and drawing revision, document the selected footprint and its scale, and show existing, added and combined areas. Each municipal comparison would include its source, assumptions and unresolved questions. At present the app provides on-screen parcel, IRM and document views, preliminary checks, portfolio CSV, local footprint JSON and proposed-placement GeoJSON. It has no downloadable technical feasibility report.
+The browser prepares a report from the parcel or drawing study open in the session. Users can review available findings, record their own observations and save a dated copy through the browser’s print dialog. A cadastral figure describes the registered property. A footprint measurement describes a particular drawing or proposal at its applied scale. The report preserves these meanings and identifies evidence still needed for review. The municipality determines approvals, and independent dimensional validation remains a separate pilot objective.
 
 ## Validation priorities
 

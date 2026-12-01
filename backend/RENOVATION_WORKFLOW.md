@@ -15,7 +15,8 @@ The existing document API accepts renovation activities for compatibility. Predi
 9. Link the actual predio when known. The first link preserves the drawing study; place and rotate its footprint on the parcel map without changing its scale, then confirm that proposed placement. Attach the matching IRM later through **`POST /api/irm/extract`** without reconverting or losing the CAD draft. Review new document candidates and their association.
 10. Use **`POST /api/planning/assess`** to compare the footprint/extension union, parcel boundary and reviewed IRM conditions. Record countable municipal areas separately from geometric footprint area. Missing association, parameters, complete ground footprint or special-condition review leaves the relevant checks pending.
 11. Optionally select one closed exterior contour and open **Ilustración 3D** after applying scale. Edit the assumed height/roof and choose **Actualizar ilustración**. Its front/side views are hypothetical projections, not actual project sections; interiors, openings and storeys are not inferred.
-12. Open the **documentary summary** to review the files, selected activities, current study quantities and unresolved evidence. Local JSON and proposed WGS84 GeoJSON exports are available; the summary is not a certified technical report.
+12. Open the **documentary summary** to review the files, selected activities, current study quantities and unresolved evidence. Local JSON and proposed WGS84 GeoJSON exports are available.
+13. Choose **Crear informe de hallazgos** to preview the preliminary parcel or drawing findings, add observations and print or save a PDF using the browser.
 
 After inspection, the user remains with the drawing so the interactive result
 can be reviewed before opening the summary. A selected line or polyline is not
@@ -151,7 +152,7 @@ coordinates to them.
 | Room classification and finish quantities | Product scope of Obra Métrica |
 | Automatic building/raster-footprint recognition or accepting a drawn proposal as an established source footprint | Not implemented; direct proposal polygon drawing is available separately |
 | Durable project saving, collaboration and final technical certification | Not implemented |
-| Revision history and a shareable parcel feasibility report | Future work |
+| Preliminary findings report | Browser preview and print/PDF with available parcel or drawing findings and observations |
 | Automated material quantities, costs or construction approval | Not provided |
 
 ## Next validation milestone

@@ -87,6 +87,8 @@ activities and these explicit limits:
 }
 ```
 
+The flags above describe the extraction endpoint. The browser separately assembles **Crear informe de hallazgos** from the current study and offers printing or saving as PDF.
+
 PDF/DXF parsing uses memory. DWG input and converted output use a private
 temporary directory removed on success or failure. This endpoint does not save
 permanent projects. Individual inputs and converted output remain limited to **15 MiB**;
@@ -259,10 +261,11 @@ persistent project, revision database or saved 3D model in this workflow.
 One supplied real DWG has been exercised through local conversion and the
 document pipeline. It exposed import and block-display limitations; it is not
 evidence of verified measurement accuracy. Further independent drawings and
-manually checked references are needed. Verified units/scale,
-wall/room recognition, physical lengths and surfaces, geometry correction with
-recalculation, and exportable technical reports are not implemented. Test
-fixtures verify software behavior; they do not validate architectural accuracy.
+manually checked references are needed. Independent confirmation of units, physical lengths and surfaces still needs
+reference measurements. The extraction endpoint does not recognize walls or
+rooms or produce a signed technical report. The frontend provides calibrated
+geometry tools and a preliminary printable findings report. Test fixtures
+verify software behavior; architectural accuracy requires independent checks.
 
 See [the renovation workflow](RENOVATION_WORKFLOW.md) and
 [architectural methodology](../docs/ARCHITECTURAL_ANALYSIS_METHODOLOGY.md).

@@ -14,6 +14,7 @@ import {addProjectSelection, removeProjectSelection} from './projectMeasurements
 import ProjectPackagePanel from './components/ProjectPackagePanel.jsx';
 import DrawingLocationPanel from './components/DrawingLocationPanel.jsx';
 import FootprintPlanner from './components/FootprintPlanner.jsx';
+import ParcelFindingsReport from './components/ParcelFindingsReport.jsx';
 import ResidentialSimulator from './ResidentialSimulator.jsx';
 import ProductOverview from './components/ProductOverview.jsx';
 import { OBRA_METRICA_URL } from './productLinks.js';
@@ -379,6 +380,13 @@ export default function App() {
       ? 'Superficie insuficiente para un nuevo lote mínimo'
       : 'Factibilidad sujeta a retiros, uso y permisos';
   const capacityReady = (!isCadastralPH || Boolean(irmExtraction?.candidate_irm_fields?.area_terreno)) && Number(irmValues.area) > 0 && irmValues.cosPb !== '' && Number(irmValues.cosPb) >= 0 && Number(irmValues.cosPb) <= 100 && irmValues.cosTotal !== '' && Number(irmValues.cosTotal) >= 0 && Number.isInteger(Number(irmValues.floors)) && Number(irmValues.floors) > 0;
+  const theoreticalCapacity = irmExtraction && irmConfirmed && capacityReady ? {
+    referenceArea: Number(irmValues.area),
+    groundArea: Number(irmValues.area) * Number(irmValues.cosPb) / 100,
+    totalArea: Number(irmValues.area) * Number(irmValues.cosTotal) / 100,
+  } : null;
+  const parcelAreaNeedsReview = isCadastralPH || irmHasMultipleZoning || ravineRestriction || forestRestriction
+    || ['ambiguous', 'multiple_zones'].includes(pugsData?.status);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -1166,6 +1174,9 @@ export default function App() {
   // 5. USER INTERFACE
   // ==========================================================
 
+  // The demonstration has its own evidence even if a real predio or upload is open.
+  const reportExample = page === 'blueprints' && step === 'project' ? drawingExample : null;
+  const reportDrawing = reportExample || inspection?.blueprint || null;
   return (
     <div className={`shell${page === 'blueprints' ? ' planning-studio' : ''}`}>
 
@@ -1212,6 +1223,17 @@ export default function App() {
           <button type="button" className={step === 'property' ? 'active' : ''} onClick={() => setStep('property')}>{properties ? 'Ver predio vinculado' : 'Vincular predio (opcional)'}</button>
         </>}
       </nav>}
+      {(page === 'property' || page === 'blueprints') && (properties || reportDrawing) && <ParcelFindingsReport
+        key={reportExample ? 'example' : String(properties?.n_predio || 'unlinked')}
+        parcel={reportExample ? null : data} properties={reportExample ? null : properties}
+        parcelIrm={reportExample ? null : irmExtraction} parcelIrmName={reportExample ? '' : developerIrm?.name}
+        parcelIrmError={reportExample ? '' : irmExtractError} parcelIrmReviewed={!reportExample && irmConfirmed}
+        parcelCapacity={!reportExample && !parcelAreaNeedsReview ? theoreticalCapacity : null}
+        parcelConclusion={!reportExample && irmConfirmed && irmExtraction && !parcelAreaNeedsReview ? parcelFeasibility : ''}
+        parcelAreaNeedsReview={!reportExample && parcelAreaNeedsReview}
+        drawing={reportDrawing} drawingIrm={reportExample ? null : inspection?.irm}
+        planning={reportExample ? currentPlanning : reportPlanning} selections={reportExample ? [] : projectSelections}
+      />}
       {page === 'blueprints' && step === 'property' && <div className="plan-property-return"><p>Busca el predio al que corresponde el plano. También puedes volver al plano y medirlo antes de vincularlo al catastro.</p><button type="button" className="secondary" onClick={() => setStep('project')}>Continuar con mis planos →</button></div>}
       {audience === 'explorer' && <section id="predio-query-selector" className="development-search-criteria" aria-label="Criterios de exploración de terrenos">
         <div className="gis-search-heading">
@@ -2191,10 +2213,10 @@ export default function App() {
             <label className="irm-confirm"><input type="checkbox" checked={irmConfirmed} onChange={e => setIrmConfirmed(e.target.checked)} />
               He revisado los valores, el uso de suelo y las restricciones en el IRM oficial.
             </label>
-            {capacityReady && irmConfirmed ? <div className="capacity-results" role="status">
+            {theoreticalCapacity ? <div className="capacity-results" role="status">
               <h3>Capacidad teórica según COS</h3>
-              <p>Ocupación máxima de planta baja por COS: <strong>{formatArea(Number(irmValues.area) * Number(irmValues.cosPb) / 100)}</strong></p>
-              <p>Superficie total computable por COS: <strong>{formatArea(Number(irmValues.area) * Number(irmValues.cosTotal) / 100)}</strong></p>
+              <p>Ocupación máxima de planta baja por COS: <strong>{formatArea(theoreticalCapacity.groundArea)}</strong></p>
+              <p>Superficie total computable por COS: <strong>{formatArea(theoreticalCapacity.totalArea)}</strong></p>
               <p>Pisos indicados en IRM: <strong>{irmValues.floors}</strong></p>
               <p className="note">Proyecto seleccionado: {developmentType === 'single' ? 'Una vivienda' : developmentType === 'multiple' ? 'Varias viviendas' : developmentType === 'subdivision' ? 'Subdivisión de terreno' : 'Edificio multifamiliar'}.</p>
               {!isCadastralPH && (developmentType === 'multiple' || developmentType === 'subdivision') && Number(irmValues.minLot) > 0 && <p><strong>Máximo teórico por área: {Math.floor(Number(irmValues.area) / Number(irmValues.minLot))} lotes</strong> de al menos {irmValues.minLot} m², antes de descontar vías, cesiones, accesos y otras exigencias. No es el número de viviendas autorizado.</p>}
