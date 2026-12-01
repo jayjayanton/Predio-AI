@@ -113,6 +113,27 @@ test('selecting a footprint reveals and focuses its parcel map without replaying
   assert.ok(requests.some(request => request.url.includes('/api/documents/analyze')));
 });
 
+test('a customer can take the selected parcel from municipal evaluation into the drawing study', async () => {
+  await click('Mi predio');
+  await value('identifierType', 'n_predio');
+  await value('predio', '123456');
+  await click('Buscar predio');
+  await click('Consultar IRM y evaluar →');
+  await click('Estudiar una ampliación en este predio →');
+
+  assert.equal(window.location.hash, '#planos');
+  assert.equal(container.querySelector('#work-type').value, 'expansion');
+  assert.equal(container.querySelector('[aria-label="Número de predio para consulta IRM"]').value, '123456');
+  const input = container.querySelector('#blueprint-upload');
+  const drawing = new File(['DXF fixture'], 'Planta-baja.dxf');
+  Object.defineProperty(input, 'files', {value: [drawing], configurable: true});
+  await act(async () => input.dispatchEvent(new dom.window.Event('change', {bubbles: true})));
+  await click('Inspeccionar mi plano');
+  const request = requests.find(item => item.url.includes('/api/documents/analyze'));
+  assert.equal(request.body.get('predio_number'), '123456');
+  assert.equal(request.body.get('blueprint'), drawing);
+});
+
 test('the missing-IRM action reveals the actual upload controls and focuses the IRM file field', async () => {
   inspection = {...inspection, irm: null}; await prepareFootprint();
   assert.equal(document.getElementById('project-intake-content').hidden, true);

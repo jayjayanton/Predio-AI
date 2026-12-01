@@ -26,7 +26,7 @@ export function setbackMeasure(value) {
 }
 
 export function setbackStatusLabel(check) {
-  if (!check || check.role === 'furniture' || check.status === 'not_applicable') return 'No aplica a mobiliario';
+  if (!check || check.role === 'furniture' || check.status === 'not_applicable') return 'No aplica a figuras de referencia';
   if (check.status === 'conflict') return check.containment_status === 'conflict' ? 'Fuera del predio' : 'Retiro invadido';
   return {at_limit: 'En el límite', within_reviewed_limits: 'Dentro de los retiros revisados', pending: 'Retiros por revisar'}[check.status] || 'Retiros por revisar';
 }

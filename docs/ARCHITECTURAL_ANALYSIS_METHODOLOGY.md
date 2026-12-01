@@ -1,34 +1,20 @@
-# PredioAI — Property, Plans and Intervention Intelligence
+# PredioAI — Quito parcel and footprint methodology
 
-**Product scope, methodology and development roadmap**  
-**Scope revised:** 18 November 2026
+Product scope revised 30 November 2026. [Project overview](../README.md)
 
-**Companion document:** [Project README](../README.md)
+## Product decision and scope
 
-## Product origin and positioning
+PredioAI answers a question about a specific Quito property. Given the parcel boundary, municipal record, a matching Informe de Regulación Metropolitana (IRM) and an authorized drawing, what can the owner or architect establish about the existing footprint and a proposed extension? Municipal comparisons depend on the parcel identity and the evidence available for each check.
 
-PredioAI originated in **improving an existing home**, not in trading land. Painting, replacing floors, repairing walls, remodeling, reorganizing a layout, reconstructing and expanding a house are central use cases. The platform is intended for ordinary homeowners and for architects, remodelers and construction companies serving them.
+The drawing tools originated in a home-improvement pilot. Lengths, closed-contour perimeters and areas, editable proposal polygons and footprint placement carry forward. PredioAI measures source geometry directly from supported vector PDF/CAD. It does not run a trained room-recognition model. Interior room interpretation, finish measurements and material takeoffs belong to [Obra Métrica](https://jayjayanton.github.io/ObraMetrica/).
 
-**One-line definition:** PredioAI connects property records, architectural plans and relevant municipal information so people and professionals can understand a building and prepare evidence-based interventions.
+| User | Decision PredioAI supports |
+| --- | --- |
+| Quito owner | Which parcel and cadastral record describe this property, and which questions must I resolve before pursuing an extension? |
+| Architect | Does the proposed footprint fit on this lot, and which reviewed IRM parameters appear to constrain it? |
+| Developer or real estate team | Which parcels merit a closer look after reviewing cadastral records, mapped evidence and planning constraints? |
 
-**Homepage message:** “Entiende tu casa. Planea su transformación.”
-
-**Current working sequence:** authorized PDF/CAD → inspected geometry and confirmed scale → metric layout/footprint study → optional predio and matching IRM → preliminary comparisons and source-labelled geometry exports. The broader roadmap adds independently verified architectural quantities and professional reports.
-
-The map is context, not the whole product. “Multi-purpose” means several uses of this same evidence model, not a claim that every proposed use is already built. Do not recast remodeling as a secondary feature of a real-estate platform in later redesigns.
-
-## Audiences and commercial hypothesis
-
-| Audience | Job to be done | Product boundary |
-| --- | --- | --- |
-| Homeowner | Understand what is needed for painting, flooring, repairs, renovation or expansion | Accessible project language; professional review where needed |
-| Architect, remodeling contractor, construction firm | Inspect documents remotely, review quantities and prepare client-facing documentation | Measured geometry and reports must be verified and traceable |
-| Real estate firm or developer | Discover/compare parcels and review their municipal context | A complementary existing workflow; no automatic investment recommendation |
-| Insurer or loss-assessment professional | Link observed damage to documented building elements and prepare a reviewed evaluation | Potential extension; actual damage evidence and professional validation required |
-
-**Value hypothesis:** adequate plans and verified dimensions could reduce repetitive measurements, preparation time and some early site visits. Do not state savings as achieved before measuring them. Necessary site verification, structural assessment and applicable approvals are not replaced.
-
-PredioAI extracts information and derives measurements/quantities from verified inputs. It does **not** automatically decide materials, labor, unit prices, repair costs, budgets, insurance coverage or compensation. Companies and professionals use the reviewed information for their own evaluations and pricing.
+Today the user can review a property sheet and preliminary numeric checks on screen, export a selected portfolio to CSV and export study geometry. A future parcel feasibility report could combine identification, measurements, placement assumptions, constraints and missing sources. Any time savings or improved decision quality remain hypotheses for a real-project pilot.
 
 ## Existing foundation versus planned capabilities
 
@@ -51,27 +37,27 @@ PredioAI extracts information and derives measurements/quantities from verified 
 | Preliminary on-screen document-inspection summary | Implemented; not a verified measurement report |
 | Automatic wall/room/roof classification | Not implemented |
 | Verified scale and architectural lengths/surfaces | Not implemented |
-| Manual measurement corrections with authoritative recalculation | Planned |
-| Exportable technical measurement reports | Planned |
-| Secure persistent projects, collaboration and contextual AI assistant | Planned |
+| Independent validation of footprint measurements and reviewed placement | Proposed pilot |
+| Exportable parcel feasibility report | Future work |
+| Persistent projects and collaboration | Unavailable in the current pilot |
 | Parcel scoring and unsupervised segmentation | Planned parallel analytics track |
-| Damage-evidence workflow for insurance/peritaje | Potential extension; not implemented |
+| Insurance/peritaje | Historical exploration outside the current parcel workflow |
 
-The current **Analizar planos** entry opens the document workspace directly. A cadastral lookup is optional context, with a visible unlinked state until a predio is selected. Inspection results remain in the viewer, and the documentary summary is opened separately. The hosted visual studio requests `review_scope=drawing_study`, so any validated activity can be visualized without an IRM. The API default `document_review` still allows repair, maintenance and isolated floor-finish replacement without an IRM and requires it for other remodeling, mixed requests, structural modification and expansion. These are software review scopes, not a determination of municipal permits.
+The **Planos y huella** entry (`#planos`) opens the drawing workspace directly. A cadastral lookup is optional context, with a visible unlinked state until a predio is selected. Inspection results remain in the viewer, and the documentary summary is opened separately. The hosted visual studio requests `review_scope=drawing_study`, so any validated activity can be visualized without an IRM. The API default `document_review` still allows repair, maintenance and isolated floor-finish replacement without an IRM and requires it for other remodeling, mixed requests, structural modification and expansion. These are software review scopes, not a determination of municipal permits.
 
 The developer IRM parser runs locally in the browser. The remodeling/project document workflow sends files to the backend: PDF/DXF parsing uses memory and DWG conversion uses temporary files removed after processing. ZIP selection resends the archive and inspects only its chosen drawing; no archive is extracted to disk and no package is saved as a project. Illustrative geometry and assumptions are computed in the browser and are temporary. Do not promise that all uploaded files stay on-device. Existing local IRM automation is optional desktop tooling, not automatic municipal retrieval by the hosted app.
 
 ## Core user journey
 
-1. **Define the intervention.** Start with plain-language tasks: paint, change flooring, repair, remodel/reorganize, reconstruct or expand. Escalate technical review for structural changes and extensions.
-2. **Link property context when available.** A document can be inspected without a municipal lookup. When linked, obtain the predio/cadastral context and confirm the drawing corresponds to it. Separate the lot, building, PH unit and individual room; they are not interchangeable geometries.
+1. **Identify the parcel.** Use **Mi predio** for a known identifier or locate the site on the map. Distinguish a horizontal-property unit from its parent lot before interpreting areas.
+2. **Define the study.** Establish which drawing describes the existing ground floor and what, if anything, the owner proposes to add. A direct drawing session can begin before the parcel is identified. Confirm the link before interpreting the drawing against municipal evidence.
 3. **Provide documents.** Upload authorized PDF, DXF or DWG drawings, individually or in a ZIP, and relevant IRM. The server inventories the ZIP but inspects only the chosen supported drawing. It converts DWG to DXF and reports conversion and extraction limitations while retaining the selected source identity. Compare the result with the original. Plans are already digital when vector PDF/CAD is provided; the job is parsing/structuring, not assuming they need a newly trained vision model.
 4. **Inspect before inferring.** Determine available text, vector geometry, pages/layers and explicit dimensions. A raster scan needs a distinct validated extraction path. An IRM provides urban-planning context, not room dimensions.
-5. **Explore interactively.** Use the overview to keep context while zooming into the detail canvas. Show/hide layers, search source identifiers or text, and select individual elements or a rectangular area. The built-in fictional drawing demonstrates the controls without an upload. Imported CAD curves use an explicit display approximation; units, source annotations and layer names remain evidence to review. Future semantic associations connect these elements to walls, rooms, floors or openings; selection alone is not recognition.
-6. **Validate measurement inputs.** Confirm scale/units per drawing, dimensions, heights, face conventions, openings and evidence that the drawing corresponds to the current building. Mark unknowns and conflicts explicitly.
+5. **Explore interactively.** Use the overview to keep context while zooming into the detail canvas. Show/hide layers, search source identifiers or text, and select individual elements or a rectangular area. The built-in fictional drawing demonstrates the controls without an upload. Imported CAD curves use an explicit display approximation; units, source annotations and layer names remain evidence to review. Each selection refers to its source drawing element. A user must identify the contour relevant to the parcel study.
+6. **Validate measurement inputs.** Confirm the drawing view and revision, scale or units, availability of independent reference dimensions and evidence that the drawing depicts the actual footprint. Mark unknowns and conflicts explicitly.
 7. **Measure and study the layout.** The browser computes supported lengths and closed-boundary areas with the user's confirmed scale. Draw metric furniture and extension figures on the plan, reshape their corners and resize them as independent proposal overlays. Exact views retain their own scale/draft in the session; a replacement source starts without the previous view's calibration. A scale edit preserves the figures' metre dimensions but invalidates the footprint and requires their placement to be reviewed.
 8. **Extract and place a declared footprint.** Select a valid closed contour, confirm that it represents the ground footprint and retain its holes. Review the exported local geometry. When the actual predio is known, link it, place and orient the footprint without rescaling, and confirm the proposed placement. A first parcel link or later matching IRM attachment preserves the CAD study; the association remains a separate explicit declaration.
-9. **Compare reviewed evidence.** Review IRM candidates, documentary identity, scope, countable areas and parcel-edge classifications. Missing inputs and special conditions remain pending. The current outputs are preliminary numeric checks, a documentary summary and source-labelled JSON/GeoJSON. Independently verified architectural quantities, revisioned corrections and professional technical reports remain further work.
+9. **Compare reviewed evidence.** Review IRM candidates, documentary identity, scope, countable areas and parcel-edge classifications. Missing inputs and special conditions remain pending. The current outputs are preliminary numeric checks, a documentary summary and source-labelled JSON/GeoJSON. Independent validation and a parcel feasibility report remain future work.
 
 Use an in-app workspace. Do not send a user to a separate browser tab to inspect drawing geometry. Secure project persistence requires authentication, access controls, retention and deletion policies first.
 
@@ -150,36 +136,13 @@ The 3D, front, side and plan views are projections of the same hypothetical volu
 
 For an authorized presentation without private drawings, use **Ver plano de ejemplo → select Área de ejemplo → Medidas → choose cm → Aplicar unidad → Ilustración 3D**. Edit the assumptions and click **Actualizar ilustración**. Compare the hypothetical projections, then return through **Volver al plano fuente**. This demonstrates an inspectable footprint and adjustable hypotheses while real-building validation remains pending.
 
-## Everyday examples
+## One extension, two decisions
 
-### Painting a room
+For a proposed kitchen extension in Quito, declare the existing ground footprint and draw the addition in PredioAI. Place them on the matching parcel, review their combined area, and compare with available IRM inputs. A reviewed COS calculation needs municipal countable area, which may differ from the geometric union. Structural suitability and permission to build still require appropriate review.
 
-The target workflow lets a user select the relevant wall faces, verify their lengths and heights, and deduct openings for those same faces. Report gross/net wall area and the included faces. Never assume a wall height from a floor plan alone. A ceiling is a separate selected surface. Paint choice, coats, coverage per product and price are outside automatic estimation.
+The same kitchen drawing can be opened independently in Obra Métrica to calculate quantities by room, including flooring or wall finishes. PredioAI's union area can include existing and added occupation. It cannot be reused as a tile quantity without identifying the interior finish boundary, deductions and purchasing assumptions.
 
-### Replacing a floor
-
-Verify a room boundary and scale, then measure the selected floor polygon. Identify net versus gross area and any holes/deductions. Do not silently add waste factors or convert the area into boxes of flooring, a shopping list or a price.
-
-### Reorganizing, remodeling, reconstructing or expanding
-
-Record the existing documented configuration, the user's intended intervention and relevant municipal information. Metric furniture and extension figures can now visualize a proposal, while the selected ground footprint supports a separate parcel-placement study. These overlays do not move source walls or establish that a proposed demolition or structural change is possible. Numeric IRM comparisons require the reviewed inputs described above. Structural roles, hidden conditions and permission require appropriate professional review; insufficient evidence remains pending.
-
-## Potential insurance and damage-documentation extension
-
-This is now an explicit **future product hypothesis**, not a prohibited adjacent market and not a current claims capability.
-
-Example: an insurer or appointed professional wants to document a wall affected by an earthquake and prepare an evaluation to communicate to the client.
-
-A proposed workflow would:
-
-1. Obtain authorization for the property/project documents and damage evidence.
-2. Link the correct drawing version and documented wall to dated photographs, observations and, where available, pre-event/as-built references.
-3. Let a reviewer annotate the affected element, visible damage region and confidence/uncertainty. Keep the designed wall area distinct from the observed damaged area.
-4. Quantify an extent only when a verified scale/dimension and reliable evidence-to-element association exist. A whole wall is not automatically wholly damaged, and a photograph alone is not assumed to provide reliable scale.
-5. Record what cannot be determined remotely and refer those items for inspection.
-6. Generate a draft evidence-linked report for professional review. An authorized professional or insurer makes the evaluation and controls client delivery.
-
-Plans alone cannot establish that damage occurred, its extent, hidden damage, structural safety or its cause. The platform must not automatically declare a building safe/unsafe, decide coverage, calculate indemnity or send unreviewed client decisions. This extension would need separate ground-truth validation, consent, access controls, provenance, retention rules and audit history. No insurance upload, damage detector or report-delivery service is added by this positioning update.
+The original home-improvement pilot also explored painting, flooring and insurance damage documentation. Those ideas explain some legacy controls and the design notes below. They are outside the current Quito feasibility workflow.
 
 ## Cadastral and municipal interpretation
 
@@ -201,7 +164,11 @@ sampled imported geometry, with the approximation disclosed. Open, branching,
 intersecting, disconnected or ambiguous selections keep area unavailable.
 The API's extraction-only flags and professional review status are unchanged.
 
-Each future measurement must include:
+For a parcel study, retain the predio and drawing identity, selected contour, scale, source units, area convention and placement assumptions. Keep inputs from the IRM separately attributable. This makes the difference between a measured footprint, a municipal area and a hypothetical extension inspectable.
+
+### Historical measurement design notes
+
+The original pilot sketched the following evidence fields and formulas for a broader architectural workflow. They document the rationale for preserving provenance and keeping unknown values pending. Room-level quantities, finish calculations and damage assessment sit outside the current PredioAI roadmap.
 
 - Identity: project, building/unit, level, room, selected element IDs and measurement convention.
 - Value: numeric quantity, units, gross/net status and selected wall faces.
@@ -238,17 +205,18 @@ For multiple heights, faces or roof planes, calculate each supported part separa
 
 | Layer | Existing capabilities | Further work |
 | --- | --- | --- |
-| React project workspace | Activity inputs, temporary ZIP inventory, selected drawing, layers, zoom and source selection | Independently verified architectural interpretation and reviewed corrections |
-| Browser geometry | User-applied scale, measurements, metric figures/history, selected ground footprint and temporary illustrative volume | Authoritative architectural quantities and reviewed report preparation |
+| React project workspace | Activity inputs, temporary ZIP inventory, selected drawing, layers, zoom and source selection | Improve traceability of the selected ground footprint to its source |
+| Browser geometry | User-applied scale, measurements, metric figures/history, selected ground footprint and temporary illustrative volume | Compare footprint measurements with independently checked values |
 | Property context | Predio/municipal review, discovery and comparison | Explainable scoring and unsupervised segmentation |
 | FastAPI document services | PDF/DXF extraction, local DWG conversion and bounded ZIP inventory with lazy member inspection | Versioned evidence profiles and secure project storage |
 | FastAPI planning service | Bounded local-metric polygon union, manual placement and reviewed IRM comparisons; proposed WGS84 export | Independent survey/architectural validation and broader municipal condition modelling |
-| Other services | Municipal/PUGS lookup and browser developer IRM parsing | Reviewed technical exports and an optional grounded assistant |
-| Potential extension | No current damage-evidence workflow | Professional damage review with separately validated evidence |
+| Other services | Municipal/PUGS lookup and browser developer IRM parsing | Trace reviewed municipal parameters to their source in a future parcel report |
 
 Prefer PyMuPDF/vector PDF extraction and ezdxf/CAD entities before inference. Use geometry libraries for deterministic calculations. Introduce OCR or computer vision only for specific document types that need them and only after validation. Custom model training is not a default prerequisite. A future language assistant retrieves evidence and calls calculation tools; it never invents measurements or substitutes its own arithmetic for the authoritative engine.
 
-### Design pseudocode — not existing APIs
+### Historical design pseudocode
+
+The sketches below predate the current product scope. They describe possible review logic and do not correspond to live APIs.
 
 ```python
 def process_project_documents(files, property_context=None):
@@ -292,47 +260,15 @@ def annotate_damage_future(profile, evidence, reviewer):
                                         calculate_indemnity=False)
 ```
 
-## Reports and optional assistant
+## Proposed parcel report
 
-The UI, future assistant and exports must use the same versioned evidence profile. Proposed report sections: property identification, document/version inventory, intervention scope, selected element overlays, reviewed lengths/areas, formula and input provenance, corrections, missing/conflicting data, reviewer status and limitations. PDF is the proposed first technical export, with structured table export later. These are not existing report-download features; the current cadastral CSV is a different export.
+A future export would identify the Quito parcel and drawing revision, document the selected footprint and its scale, and show existing, added and combined areas. Each municipal comparison would include its source, assumptions and unresolved questions. At present the app provides on-screen parcel, IRM and document views, preliminary checks, portfolio CSV, local footprint JSON and proposed-placement GeoJSON. It has no downloadable technical feasibility report.
 
-Example grounded assistant requests: “¿Qué superficie de pared seleccioné?”, “¿Qué falta verificar antes de medir este piso?”, “¿De dónde sale esta dimensión?” and “Prepara un resumen por ambiente.” Where no verified measurement exists, explain the missing input and link to the source rather than supply a number.
+## Validation priorities
 
-The insurance extension would add observed damage evidence and a professional review/delivery state. A draft is never described as a certified evaluation. Do not include automatic material/price schedules or cost projections in the architectural measurement scope.
+1. Obtain an authorized dimensioned drawing, a matching Quito parcel and its IRM. Ask the owner or responsible architect for independently checked footprint dimensions and any assumptions about the placement.
+2. Compare the selected contour, holes, perimeter and area with that reference. Check where the drawing, cadastral figures and IRM describe different concepts, especially in propiedad horizontal.
+3. Add one extension. Check that the geometry counts overlaps once, that scale and location changes invalidate dependent checks, and that missing data leave the affected results pending.
+4. Record the drawing revision, measured discrepancies, sources, unresolved items and reviewer feedback. Agree on an evaluation tolerance for the pilot before drawing conclusions about accuracy.
 
-## Delivery roadmap and validation
-
-| Milestone | Deliverable | Acceptance evidence |
-| --- | --- | --- |
-| M0 — Preserve the foundation | Keep cadastral, IRM, activity and viewer flows working | Tests/build plus browser review; do not rebuild them for marketing changes |
-| M1 — Source-linked document evidence | Improve sheet/element associations using authorized PDF/DXF/DWG | Original document/page/layer references and conversion limits remain inspectable |
-| M2 — Verified measurements | Scale calibration, selected room/wall/surface calculations, corrections and recalculation | Agreement with manually checked reference measurements |
-| M3 — Usable project workspace | Homeowner-friendly guidance and professional review; secure saved projects when ready | Users understand pending data and can trace/reopen supported results |
-| M4 — Reviewed exports | Technical reports consistent with latest geometry/evidence revision | UI and report agree; stale results cannot be exported as current |
-| Parallel — Territorial analytics | Explainable scoring and validated unsupervised groups | Transparent criteria, data quality and cluster usefulness checks |
-| Optional — Insurance/peritaje pilot | Actual-condition evidence and damage annotations | Separate reviewed ground truth, privacy controls and reporting validation |
-
-### Proposed validation with M2 Construction Services
-
-Subject to their willingness and authorization, obtain **2–3 completed drawing sets** and manually verified takeoffs. Include at least a painting or flooring task before expanding to complex renovations. This is a proposed collaboration, not a claimed customer or signed partnership.
-
-Ask which source formats and approved/as-built sheets are available, which quantities are laborious, how they measure wall faces/areas, which conventions and tolerances they use, how results are delivered and what confidentiality restrictions apply.
-
-Measure source coverage, element matching, length/area discrepancies, unsupported cases, reviewer corrections and preparation time versus a manual baseline. Separately record whether any preliminary site visits were actually avoided and which visits remained necessary. Establish accuracy targets after inspecting the pilot documents; do not invent promised accuracy or savings.
-
-### First measurement-prototype acceptance criteria
-
-Given an authorized dimensioned vector plan: identify usable views and elements; trace candidate dimensions to sources; verify scale; compute selected supported lengths/areas; leave unknown heights/slopes pending; apply corrections and recalculate; show source-linked overlays and unique IDs; generate a reviewed report consistent with the same profile; compare with a manually verified reference. A successful file parse alone is not acceptance.
-
-## Scope guardrails for future changes
-
-- Lead with homeowners and improvement projects; keep professionals prominent and real estate complementary.
-- Keep geometry interaction and proposal editing visible; distinguish editable overlays from source editing, semantic recognition and independently verified measurements.
-- Insurance/peritaje is a possible future extension, never a currently operating automated claims service.
-- Parcel scoring and unsupervised ML are distinct from architectural extraction and damage detection.
-- Never invent dimensions, quantities, regulatory values, materials, costs, customers, partnerships or achieved savings.
-- User document authorization and secure handling precede persistent storage, collaboration and client sharing.
-- Human review and necessary field verification remain part of the intended workflow.
-- Confirm municipal-data/basemap reuse terms before commercialization; pricing remains open.
-
-**Next practical step:** validate one real drawing and a manually checked painting or flooring measurement case, while preserving the existing predio → plans/IRM → interactive review foundation.
+The earlier proposal to test drawings with M2 Construction Services was exploratory. No partnership, independent field validation or measured savings are claimed. Explainable parcel scoring and segmentation remain separate research topics.

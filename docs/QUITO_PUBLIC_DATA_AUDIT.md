@@ -4,7 +4,9 @@
 **Scope:** Public municipal data discovery, read-only access checks, product prioritization and owner-led plan acquisition. This is an audit/backlog, not a new live integration or a legal/engineering opinion.  
 **Companion:** [Architectural methodology](ARCHITECTURAL_ANALYSIS_METHODOLOGY.md) · [Project README](../README.md)
 
-## 1. Commercial focus for the next pilot
+## 1. Historical pilot assumptions
+
+The following priorities record the November 17 audit. The current product centers on preliminary Quito parcel and footprint feasibility. Interior finishes and material quantities are the remit of [Obra Métrica](https://jayjayanton.github.io/ObraMetrica/). The public-data findings below retain their original review date.
 
 Primary users: homeowners, independent architects/small practices, and remodeling/construction firms. Lead with a real home-improvement task, initially selected floor surfaces or wall painting from adequate plans. Keep GIS discovery and comparison available; developers and insurance/peritaje remain complementary/future audiences, not equal launch priorities. This narrows go-to-market without deleting existing functionality.
 

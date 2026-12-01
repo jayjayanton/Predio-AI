@@ -123,7 +123,7 @@ export default function BlueprintViewer({ views = EMPTY_VIEWS, cadLayouts = EMPT
   const initialRecord = initialDraft?.records?.find(record => record.view === initialView);
   const [viewIndex, setViewIndex] = useState(initialIndex);
   const [selected, setSelected] = useState(new Set());
-  const [projectRoom, setProjectRoom] = useState('Sala');
+  const [projectRoom, setProjectRoom] = useState('');
   const [projectKind, setProjectKind] = useState('floor_area');
   const [projectNotice, setProjectNotice] = useState('');
   const [focusedId, setFocusedId] = useState(null);
@@ -227,7 +227,7 @@ export default function BlueprintViewer({ views = EMPTY_VIEWS, cadLayouts = EMPT
     && (projectKind === 'floor_area' ? projectMeasurement.metric?.area > 0 && projectMeasurement.metric?.perimeter > 0
       : selectedItems.length === 1 && projectMeasurement.metric?.length > 0 && projectMeasurement.metric?.area === null));
   const saveProjectMeasurement = () => {
-    if (!canSaveProject || !projectRoom.trim()) {setProjectNotice('Selecciona geometría compatible, confirma escala y escribe la habitación.'); return;}
+    if (!canSaveProject || !projectRoom.trim()) {setProjectNotice('Selecciona geometría compatible, confirma la escala y da un nombre al contorno que estás estudiando.'); return;}
     const metric = projectKind === 'floor_area'
       ? {value: projectMeasurement.metric.area, perimeter: projectMeasurement.metric.perimeter}
       : {value: projectMeasurement.metric.length};
@@ -861,7 +861,7 @@ export default function BlueprintViewer({ views = EMPTY_VIEWS, cadLayouts = EMPT
           </div>
           {onSaveProjectSelection && <div className="cad-inspector-section" style={{padding:'12px',border:'1px solid #90aaa7',borderRadius:8,margin:'10px 0'}}>
             <h3>Enviar a Selecciones del proyecto</h3>
-            <label>Habitación <input value={projectRoom} maxLength={80} onChange={event => {setProjectRoom(event.target.value);setProjectNotice('');}} placeholder="Sala principal" /></label>
+            <label>Nombre del sector medido <input value={projectRoom} maxLength={80} onChange={event => {setProjectRoom(event.target.value);setProjectNotice('');}} placeholder="Ej. Ala norte, planta baja" /></label>
             <label>Medición <select value={projectKind} onChange={event => {setProjectKind(event.target.value);setProjectNotice('');}}>
               <option value="floor_area">Superficie de planta (contorno cerrado)</option>
               <option value="room_height">Altura (línea del corte)</option>
@@ -903,7 +903,7 @@ export default function BlueprintViewer({ views = EMPTY_VIEWS, cadLayouts = EMPT
             <button type="button" disabled={!selected.size} onClick={() => { setSelected(new Set()); setFocusedId(null); }}>Limpiar selección</button>
           </div>
           <section className="cad-item-section"><h3>Explorar elementos</h3>
-            <label className="cad-search">Buscar por ID, capa o texto<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="ID, A-WALL, dormitorio…" /></label>
+            <label className="cad-search">Buscar por ID, capa o texto<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="ID, capa o anotación…" /></label>
             <label className="cad-list-filter">Mostrar<select value={listMode} onChange={event => setListMode(event.target.value)}><option value="visible">Todos los visibles</option><option value="selected">Seleccionados, incluidos ocultos</option><option value="text">Textos visibles</option></select></label>
             <p className="cad-result-count">{number(results.length)} resultados{results.length > 0 ? ` · ${number((currentPage - 1) * PAGE_SIZE + 1)}–${number(Math.min(currentPage * PAGE_SIZE, results.length))}` : ''}</p>
             <ul className="cad-item-list">{pageItems.map(item => <li key={item.id} className={selected.has(item.id) ? 'is-selected' : ''}>

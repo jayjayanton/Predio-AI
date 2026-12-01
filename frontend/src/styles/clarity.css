@@ -1,31 +1,122 @@
-/* Clarity-first homepage: two entry points and a sharp scope boundary. */
-.product-overview.po-simplified .po-hero { padding-block: clamp(35px, 4vw, 65px) 45px; }
-.product-overview.po-simplified .po-hero h1 { max-width: 790px; font-size: clamp(39px, 4.5vw, 66px); }
-.product-overview.po-simplified .po-choose,.product-overview.po-simplified .po-what { max-width: 1380px; margin: 0 auto; padding: 37px 0 47px; border-top: 1px solid var(--po-border); }
-.product-overview.po-simplified .po-choose h2,.product-overview.po-simplified .po-what h2 { font: 400 clamp(24px, 2.4vw, 34px)/1.25 Georgia,serif; margin: 11px 0 25px; }
-.product-overview.po-simplified .po-choose-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
-.product-overview.po-simplified .po-choice { border:1px solid #cdd9cb; background:#f1f4ed; border-radius:10px; padding:clamp(22px,3vw,33px); min-width:0; display:flex; flex-direction:column; gap:12px; }
-.product-overview.po-simplified .po-choice-main { background:#e6ede3; border-color:#aec8ad; }
-.product-overview.po-simplified .po-choice-top { display:flex; gap:15px; align-items:center; }
-.product-overview.po-simplified .po-choice-icon { display:grid; place-items:center; font-size:22px; width:40px; height:40px; border:1px solid #bed2b8; border-radius:8px; color:#22563e; }
-.product-overview.po-simplified .po-choice h3 { font:400 clamp(21px,2.15vw,29px)/1.3 Georgia,serif; color:#173d31; margin-top:7px; }
-.product-overview.po-simplified .po-choice p { font-size:13px; line-height:1.75; color:#465f4c; }
-.product-overview.po-simplified .po-choice .po-choice-note { font-size:11px; color:#617363; }
-.product-overview.po-simplified .po-choice-action { display:flex; align-items:center; justify-content:space-between; text-align:left; width:100%; gap:12px; margin-top:auto; padding:14px 0 0; border:0; border-top:1px solid #bacbb5; background:transparent; font-size:13px; font-weight:700; color:#22563e; cursor:pointer; }
-.product-overview.po-simplified .po-choice-action svg { width:19px; height:19px; }
-.product-overview.po-simplified .po-choice-action:focus-visible { outline:3px solid #467f60; outline-offset:4px; }
-.product-overview.po-simplified .po-what { display:grid; grid-template-columns:.8fr 1.2fr; gap:40px; }
-.product-overview.po-simplified .po-what-columns { display:grid; grid-template-columns:1fr 1fr; gap:26px; }
-.product-overview.po-simplified .po-what h3 { font-size:14px; margin:0 0 10px; }
-.product-overview.po-simplified .po-what p { font-size:12px; line-height:1.8; color:#526657; }
-.product-overview.po-simplified .po-home-steps { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.product-overview.po-simplified .po-plan-request { border-top:0; }
-.product-overview.po-simplified .po-audiences { border-top:1px solid var(--po-border); }
-.product-overview.po-simplified .po-analytics-extension { max-width:none; padding:20px 0; }
-@media(max-width:960px) { .product-overview.po-simplified .po-what { grid-template-columns:1fr; gap:8px; } }
-@media(max-width:760px) {
- .product-overview.po-simplified .po-choose-grid,.product-overview.po-simplified .po-what-columns { grid-template-columns:1fr; }
- .product-overview.po-simplified .po-home-steps { grid-template-columns:1fr; }
- .product-overview.po-simplified .po-choose,.product-overview.po-simplified .po-what { padding-block:29px; }
- .product-overview.po-simplified .po-choice h3 { font-size:23px; }
+.product-overview.po-simplified {
+  padding-bottom: 28px;
+}
+.product-overview .po-parcel-example {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #becdb9;
+  border-radius: 12px;
+  background: #f2f5ec;
+  box-shadow: 0 16px 40px -32px #173d3166;
+}
+.po-parcel-example figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid #c7d4c1;
+}
+.product-overview .po-parcel-example h2 {
+  color: var(--po-ink);
+  font: 400 clamp(19px, 1.65vw, 26px)/1.25 Georgia, serif;
+}
+.po-parcel-example figcaption span {
+  color: #526958;
+  font-size: 12px;
+}
+.po-parcel-drawing {
+  display: block;
+  width: 100%;
+  max-height: 330px;
+  background: #ecf0e5;
+  border-bottom: 1px solid #c7d4c1;
+}
+.po-example-controls {
+  display: flex;
+  width: fit-content;
+  gap: 2px;
+  margin: 16px 22px;
+  padding: 3px;
+  border: 1px solid #becdb9;
+  border-radius: 7px;
+}
+.product-overview .po-example-controls button {
+  min-height: 36px;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #38583e;
+  font-size: 12px;
+  padding: 8px 14px;
+}
+.product-overview .po-example-controls button[aria-pressed="true"] {
+  background: var(--po-ink);
+  color: white;
+}
+.po-parcel-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0 22px;
+  padding-block: 14px 19px;
+  border-top: 1px solid #c7d4c1;
+}
+.po-parcel-metrics dt {
+  color: #506653;
+  font-size: 12px;
+}
+.po-parcel-metrics dd {
+  margin: 5px 0 0;
+  font: 400 clamp(24px, 2.3vw, 32px)/1.12 Georgia, serif;
+  color: var(--po-ink);
+}
+.product-overview .po-workflow .po-pilot-link {
+  margin-top: 20px;
+}
+.product-overview .po-home-steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.product-overview .po-workflow-note {
+  color: var(--po-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.product-overview .po-companion {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 30px 0;
+  border-bottom: 1px solid var(--po-border);
+}
+.product-overview .po-companion h2 {
+  margin-bottom: 8px;
+  font: 400 clamp(22px, 2vw, 30px)/1.2 Georgia, serif;
+}
+.product-overview .po-companion p {
+  max-width: 620px;
+  color: var(--po-muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+.product-overview .po-companion a {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.product-overview .po-companion a:focus-visible {
+  outline: 3px solid #467f60;
+  outline-offset: 4px;
+}
+.product-overview > .po-pilot-link {
+  display: flex;
+  width: 100%;
+  max-width: 1380px;
+  margin: 8px auto 0;
+}
+@media (max-width: 760px) {
+  .product-overview .po-home-steps { grid-template-columns: 1fr; }
+  .product-overview .po-companion { align-items: flex-start; flex-direction: column; gap: 16px; }
 }

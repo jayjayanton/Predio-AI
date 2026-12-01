@@ -32,10 +32,10 @@ export function footprintFeatureStyle(feature, checks = EMPTY_CHECKS) {
 }
 
 function ShapeTooltip({feature, check}) {
-  const label = feature.properties?.label || (feature.properties?.role === 'existing' ? 'Huella existente' : feature.properties?.role === 'furniture' ? 'Mobiliario' : 'Ampliación');
+  const label = feature.properties?.label || (feature.properties?.role === 'existing' ? 'Huella existente' : feature.properties?.role === 'furniture' ? 'Referencia' : 'Ampliación');
   const edge = (check?.setback_edges || []).filter(item => typeof item.actual_m === 'number' && typeof item.required_m === 'number' && item.status !== 'pending')
     .sort((a, b) => a.actual_m - a.required_m - (b.actual_m - b.required_m))[0];
-  return <Tooltip sticky className="footprint-shape-tooltip"><strong>{label}</strong><span>{check ? setbackStatusLabel(check) : 'Mobiliario · no incrementa la ocupación'}</span>
+  return <Tooltip sticky className="footprint-shape-tooltip"><strong>{label}</strong><span>{check ? setbackStatusLabel(check) : feature.properties?.role === 'furniture' ? 'Referencia sin incidencia en la ocupación' : 'Retiros pendientes de revisión'}</span>
     {edge && <small>{setbackEdgeLabel(edge)}: {setbackMeasure(edge.actual_m)} m · mínimo {setbackMeasure(edge.required_m)} m</small>}
   </Tooltip>;
 }

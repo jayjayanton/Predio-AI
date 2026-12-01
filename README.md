@@ -1,24 +1,29 @@
 # PredioAI
 
-**Property and architectural-plan intelligence for improving homes.**
+**Preliminary parcel and expansion feasibility in the Distrito Metropolitano de Quito.**
 
-PredioAI began with a practical question: **how can someone understand their home and prepare work on it using the property record, existing drawings and municipal information?** Painting a room, replacing a floor, repairing or reorganizing a space, remodeling, reconstructing and expanding a house are central use cases, not an add-on to a land-search product.
+A Quito owner, architect or developer can find a parcel, inspect its municipal record and assess how a proposed building footprint relates to the lot. Start with **Mi predio** if you know the identifier, or use the map to locate the parcel. The property sheet brings together cadastral data and available planning evidence. The drawing workspace adds lengths, perimeter, area and a user-declared ground footprint from a scaled plan.
 
-The intended platform connects **predio + architectural PDF/CAD + relevant IRM information → structured evidence → interactive drawings → reviewed measurements and reports**. It is for ordinary homeowners as well as architects, remodeling contractors and construction teams. Real estate discovery is a complementary application of the same property context. A potential insurance/peritaje extension would connect plans with evidence of actual damage to support professional reporting; it is not implemented.
+For example, to study a kitchen extension, place the footprint on the parcel, draw the addition and compare the resulting occupation and setbacks with reviewed IRM parameters where available. Missing evidence stays visible. For the next decision — measuring kitchen finishes and preparing material quantities — use [Obra Métrica](https://jayjayanton.github.io/ObraMetrica/). Each app opens independently.
 
-**Public-facing message:** “Entiende tus planos. Prepara tu reforma.”
+The pilot reads vector PDF paths with PyMuPDF and CAD entities with ezdxf, then measures the geometry at a user-confirmed scale. A scanned sheet can serve as a visual reference. It supplies no selectable vector boundaries on its own. Parcel placement and comparisons use Shapely and pyproj. The viewer supports standalone plan inspection. A linked parcel and reviewed inputs enable preliminary municipal comparisons. Current outputs include an on-screen summary, portfolio CSV, local footprint JSON and proposed-placement GeoJSON. A formal feasibility report and independent dimensional verification remain future work.
 
-**Working pilot with geometric measurements, scaled layout studies, footprint placement, ZIP drawing packages and illustrative 3D.** Confirm drawing units or calibrate a known length, measure supported source geometry, and draw or reshape metric furniture and extension proposals directly on the plan. A user-declared ground footprint can be extracted from a valid selected source contour, positioned on a linked parcel and compared with reviewed IRM parameters. These are preliminary geometric studies; architectural recognition, independent physical validation and certified technical reports remain further milestones. A ZIP organizes separate drawings for individual inspection, and illustrative 3D retains explicit height/roof assumptions. Explainable parcel scoring and unsupervised segmentation remain planned on a parallel analytics track.
+[Open PredioAI](https://jayjayanton.github.io/Predio-AI/) · [Methods](docs/ARCHITECTURAL_ANALYSIS_METHODOLOGY.md) · [Pilot validation](docs/PILOT_VALIDATION.md) · [Deployment](DEPLOYMENT.md)
 
-[Open the application](https://jayjayanton.github.io/Predio-AI/) · [Architectural methodology and product scope](docs/ARCHITECTURAL_ANALYSIS_METHODOLOGY.md) · [Pilot presentation and real-document validation](docs/PILOT_VALIDATION.md) · [Deployment guide](DEPLOYMENT.md)
+## Product status and navigation
 
-## UX focus and straightforward navigation
+The interface is in Spanish and the initial municipal-data scope is Quito's Distrito Metropolitano. Municipal connectivity, document type and drawing quality affect what can be inspected.
 
-The public entry now answers a single question: **what does PredioAI help you do?** It is an experimental architectural-plan and municipal-context review tool for planning a household intervention—not a project-management platform, supplier finder, construction contractor, budget generator, or software that performs the renovation. The product does not currently generate verified architectural measurements or export finished takeoffs.
+| Entry | What you can do |
+| --- | --- |
+| Inicio (`#inicio`) | Choose how to begin a parcel study and see where Obra Métrica fits |
+| Mi predio (`#predio`) | Look up a known predio, inspect the cadastral record and continue to IRM or drawing review |
+| Explorar mapa (`#explorar`) | Locate a parcel, examine mapped records and open its property sheet |
+| Planos y huella (`#planos`) | Open an authorized drawing, confirm scale, inspect contours and place a declared footprint when a matching predio is available |
+| Selección (`#seleccion`) | Keep up to 100 predios locally, import identifiers, compare up to four properties and export the list to CSV |
+| Analítica (`#analitica`) | Inspect the roadmap for parcel scoring and segmentation |
 
-The first screen offers **two explicit paths**: **Analizar planos** opens document inspection directly for a home improvement task, while **Mi predio** provides cadastral/municipal information. Linking a predio is optional for document inspection and remains available from the plan workspace. **Explorar mapa** is a separate GIS discovery tool. **Selección** preserves the existing parcel portfolio. **Analítica** is accessible from the expanded complementary/future section of the homepage and through its existing hash route, without competing with primary tasks in the header.
-
-Consumer-facing tasks are painting, flooring, repair, remodeling, reorganization and expansion. The measurement panel calculates supported geometry using the scale explicitly supplied by the user. It does not identify walls or rooms automatically, verify the building's current condition, prepare quotes, select contractors, procure materials or manage building works. Architectural interpretation and reviewed reports remain separate milestones. The guidance for obtaining municipal copies remains owner-led; PredioAI does not submit the request.
+Direct links and reloads of `#planos` open the document workspace. Drawing inspection can begin before a predio or IRM is available. After inspection, the drawing stays visible and **Resumen documental** opens on request. Only the user can identify which source contour represents the footprint. The geometry and tallies are preliminary until independently checked.
 
 ## Firm portfolios and sequential IRM review
 
@@ -28,36 +33,6 @@ After importing, the user can click **Completar datos municipales · hasta 10** 
 
 **Privacy and reliability:** A PDF may contain owner names or ID numbers. The importer extracts only clearly labelled numeric predio IDs and, if unambiguously on the same row, a cadastral key. It does not upload the PDF to the backend or persist document text. Review of candidate IDs is required before saving. There is no bulk municipal scraping or automatic bypass of the official IRM portal.
 
-## Product status and navigation
-
-The interface is in Spanish and the initial municipal-data scope is Quito's Distrito Metropolitano. Municipal connectivity, document type and drawing quality affect what can be inspected.
-
-| Section | Purpose |
-| --- | --- |
-| **Inicio** | One clear proposition, two choices (plans or property), what's implemented, what's not, and everyday use cases |
-| **Analizar planos** | Inspect an authorized drawing, confirm scale, arrange metric figures, extract a declared ground footprint and optionally review its placement with a predio and IRM |
-| **Mi predio** | Look up a predio, inspect its cadastral information and continue to IRM review or the document workflow |
-| **Explorar mapa** | Find cadastral records, browse the map and open a property sheet |
-| **Selección** | Manage up to 100 predios, import labelled IDs from PDF/CSV/DOCX/XLSX or pasted list, open each for IRM, compare four at a time, export CSV |
-| **Analítica (secondary)** | Roadmap for future parcel scoring and unsupervised segmentation, linked under complementary capabilities; no active scores |
-
-The architectural journey is **select the work → supply a plan → confirm scale and study the layout → optionally link a predio and matching IRM → review the evidence**. Opening or reloading `#planos` enters the same document workspace. After inspection, the drawing stays visible in the full-width studio; document intake can be collapsed and **Resumen documental** opens explicitly. File errors appear beside the upload controls, unsupported/empty/oversized files are rejected before sending, and changed inputs invalidate an in-flight analysis. Local footprint JSON and proposed WGS84 GeoJSON exports are available; verified architectural reports remain planned.
-
-## One product foundation, multiple applications
-
-| Audience | Intended job | Scope |
-| --- | --- | --- |
-| Homeowners | Understand a project and prepare painting, flooring, repair, renovation, reorganization, reconstruction or expansion | The originating use case; inspected geometry is available, verified quantities are pending |
-| Architects and construction/remodeling firms | Review drawings remotely and prepare traceable intervention measurements and client reports | Document inspection and user-calibrated geometric measurements exist; reviewed architectural takeoffs and technical exports are planned |
-| Real estate firms and developers | Discover and compare parcels and review their municipal context | Existing discovery and comparison tools; scoring and segmentation are planned |
-| Insurers and loss-assessment professionals | Associate damage evidence with building elements and prepare reviewed reports for clients | Potential future extension; no damage-assessment or claims engine exists |
-
-The common asset is the property's linked evidence, not a different product for every audience. Start with an understandable homeowner task; expose professional detail progressively. Do not advertise automatic prices, materials, professional certification or elimination of every site visit.
-
-### Future insurance example
-
-For a wall affected by an earthquake, a possible workflow would link the documented wall to dated photographs, observations and verified dimensions; record the observed extent and missing evidence; then let an authorized professional review an evidence-linked report before sharing it with the client. Plans alone do not reveal the damage that occurred. Hidden damage, structural safety, causation, policy coverage and compensation are not conclusions to generate automatically. This extension requires separate validation, consent/access controls and professional review before release.
-
 ## What works today
 
 ### Architectural document workspace
@@ -66,7 +41,7 @@ The project workflow accepts PDF, DXF and DWG drawings or a ZIP containing those
 
 Project documents are submitted to the FastAPI `/api/documents/analyze` endpoint. PDF/DXF parsing uses memory; DWG conversion uses a private temporary directory cleaned up after processing. Files are not saved as permanent projects. This is separate from the browser-only developer IRM parser described below. The visual studio sends **`review_scope=drawing_study`**, allowing any valid activity, including an extension study, to be visualized without an IRM. The API default **`document_review`** preserves its existing prerequisites: repair, maintenance and remodeling containing only `replace_floor` may omit an IRM; other remodeling, mixed requests, structural modification and expansion require one. Neither scope establishes permit requirements or certifies the intervention as nonstructural.
 
-The on-screen **document summary** describes inspection evidence, layout-study quantities and unresolved architectural information. It identifies when no predio is linked. **Medidas** calculates geometric lengths and areas after explicit unit confirmation or known-length calibration, independently of the API's extraction-only result. User-confirmed scale is not independent physical verification. Verified wall heights, opening deductions, architectural classification and reviewed measurement reports remain future work. Heights and roofs entered in **Ilustración 3D** are hypotheses for that illustration. The system does not automatically estimate materials, construction costs, market prices or certify regulatory compliance. Validation against independently checked real-project dimensions remains pending.
+The on-screen **document summary** describes inspection evidence, layout-study quantities and unresolved architectural information. It identifies when no predio is linked. **Medidas** calculates geometric lengths and areas after explicit unit confirmation or known-length calibration, independently of the API's extraction-only result. User-confirmed scale is not independent physical verification. Wall heights and opening deductions require additional evidence. Room classification and finish takeoffs belong to Obra Métrica. Heights and roofs entered in **Ilustración 3D** are hypotheses for that illustration. The system does not automatically estimate materials, construction costs, market prices or certify regulatory compliance. Validation against independently checked real-project dimensions remains pending.
 
 ### ZIP drawing packages
 
@@ -217,20 +192,15 @@ The response distinguishes `single_zone`, `multiple_zones`, `no_intersection`, `
 
 ## Development priorities
 
-| Direction | Intended outcome | Status |
+| Direction | Evidence to collect | Status |
 | --- | --- | --- |
-| Architectural measurement engine | Associate reviewed building elements and quantities with confirmed physical evidence, corrections and recalculation | Geometric selection panel implemented; architectural verification remains pending |
-| Reviewed project reports | Export evidence, measurements, formulas, missing inputs and review status | Planned; not the existing inspection summary |
-| Homeowner/professional pilot | Test a painting, flooring or renovation task against manually verified references | Proposed |
-| Explainable parcel scoring | Compare parcels under explicit criteria, weights, constraints and data-quality indicators | Parallel planned analytics track |
-| Unsupervised segmentation | Explore and validate groups of parcels with similar characteristics | Parallel planned analytics track |
-| Insurance damage-documentation support | Link actual-condition evidence and plans for a professional's report | Potential extension; not implemented |
-
-Any claim of reduced time, cost or site visits is a **hypothesis to validate**, not a measured outcome. Record document adequacy, measurement error, corrections and the visits still required. Similarity between parcels does not establish profitability, construction feasibility or damage severity.
+| Ground-footprint validation | Compare independently checked dimensions, parcel placement and proposed occupation for an authorized Quito case | Proposed pilot |
+| Parcel feasibility summary for export | Tie parcel ID, drawing scale, existing/proposed areas, reviewed municipal parameters and outstanding questions to sources | Future deliverable |
+| Parcel scoring and segmentation | Validate criteria, weights, missing-data handling and the usefulness of comparison groups | Exploratory roadmap |
 
 ## Design and UX
 
-Retain the ivory/forest visual system and existing GIS/document workflows. The homepage now leads with household interventions and interactive plans rather than lot acquisition. It distinguishes working geometry inspection, future verified measurements and potential insurance use. A document-workflow card replaces the territorial illustration as the main homepage visual; it contains no invented parcel or measurement results.
+The home screen prioritizes Quito parcel lookup, map discovery and plan/footprint review. Existing drawing controls include figures, intervention activities and an illustrative exterior volume. Room recognition, finish schedules and construction-material estimating are the remit of Obra Métrica.
 
 Existing interaction improvements remain: map-to-property navigation, a 100-predio local portfolio with four-property comparison, progressively disclosed filters, compact results, loading/error/empty states, responsive layouts, accessible control labels, keyboard focus and reduced-motion support. Parcel popups remain available without the unwanted black rectangular map focus outline. Document inspection now opens directly and keeps the vector viewer visible; dragging the background works alongside element selection.
 

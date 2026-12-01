@@ -76,13 +76,13 @@ export default function ScaledDesignPanel({shapes, selectedId, scale, showShapes
     setError('');
   };
   return <section className={`cad-design-panel${isEditing ? ' is-editing' : ''}`} aria-label="Figuras a escala">
-    <div className="cad-studio-panel-heading"><div><span className="cad-studio-eyebrow">DISEÑA SOBRE TU PLANO</span><h3>Figuras a escala</h3></div><span className="cad-studio-count">{shapes.length}/{PLANNING_LIMITS.maxShapes}</span></div>
-    <p className="cad-studio-description">{isEditing ? 'Ajusta la figura en el plano o introduce sus medidas.' : 'Dibuja tus propios contornos. Arrastra sus esquinas para ampliar, reducir o cambiar la forma, siempre a la escala del plano.'}</p>
+    <div className="cad-studio-panel-heading"><div><span className="cad-studio-eyebrow">CONTORNOS DE LA PROPUESTA</span><h3>Figuras a escala</h3></div><span className="cad-studio-count">{shapes.length}/{PLANNING_LIMITS.maxShapes}</span></div>
+    <p className="cad-studio-description">{isEditing ? 'Ajusta la figura en el plano o introduce sus medidas.' : 'Dibuja un polígono para medir una zona. Elige «Ampliación propuesta» para incluir su superficie en el estudio de ocupación.'}</p>
     {!scale && <div className="cad-design-empty"><strong>Primero, confirma la escala.</strong><p>Una figura de 1 metro necesita la unidad o una longitud de referencia del dibujo.</p><button type="button" onClick={onConfirmScale}>Confirmar escala en Medidas</button></div>}
     {isEditing && <button type="button" className="cad-sketch-disclosure" aria-expanded={showDrawingTools} aria-controls={`${id}-drawing-tools`} onClick={() => setShowDrawingTools(value => !value)}>Dibujar otra figura<span aria-hidden="true">{showDrawingTools ? '−' : '+'}</span></button>}
     <div className="cad-sketch-tools" id={`${id}-drawing-tools`} aria-label="Dibujar sobre el plano" hidden={!drawingToolsVisible}>
       <h4>Dibujar sobre el plano</h4>
-      <label className="cad-studio-field" htmlFor={`${id}-drawing-role`}>Uso del nuevo dibujo<select id={`${id}-drawing-role`} value={drawingRole} disabled={!scale || !onDrawingRoleChange || isDrawing} onChange={event => onDrawingRoleChange?.(event.target.value)}><option value="furniture">Mobiliario o referencia</option><option value="extension">Ampliación propuesta</option></select></label>
+      <label className="cad-studio-field" htmlFor={`${id}-drawing-role`}>Uso del nuevo dibujo<select id={`${id}-drawing-role`} value={drawingRole} disabled={!scale || !onDrawingRoleChange || isDrawing} onChange={event => onDrawingRoleChange?.(event.target.value)}><option value="furniture">Referencia de dibujo</option><option value="extension">Ampliación propuesta</option></select></label>
       <div className="cad-sketch-tool-grid">{DRAWING_TOOLS.map(item => <button type="button" key={item.kind}
         className={`${item.kind === 'polygon' ? 'cad-sketch-free' : ''}${drawingTool === `draw-${item.kind}` ? ' is-active' : ''}`}
         aria-label={`Dibujar ${item.label.toLocaleLowerCase('es')}`} aria-pressed={drawingTool === `draw-${item.kind}`}
@@ -118,14 +118,14 @@ export default function ScaledDesignPanel({shapes, selectedId, scale, showShapes
         <p>{editMode === 'resize' ? 'Arrastra las esquinas del marco para ampliar o reducir el polígono completo.' : 'Arrastra un punto para cambiar el contorno. Los puntos intermedios de cada lado permiten añadir una esquina.'}</p>
       </div>}
       <form className="cad-shape-editor" onSubmit={submit}>
-        <div className="cad-shape-editor-heading"><strong>{selected.kind === 'circle' ? 'Círculo' : polygon ? (vertices.length === 3 ? 'Triángulo' : 'Polígono libre') : Math.abs(selected.widthMetres - selected.depthMetres) < 1e-8 ? 'Cuadrado' : 'Rectángulo'}</strong><span className={selected.role === 'extension' ? 'is-extension' : ''}>{selected.role === 'extension' ? 'Ampliación propuesta' : 'Mobiliario / referencia'}</span></div>
+        <div className="cad-shape-editor-heading"><strong>{selected.kind === 'circle' ? 'Círculo' : polygon ? (vertices.length === 3 ? 'Triángulo' : 'Polígono libre') : Math.abs(selected.widthMetres - selected.depthMetres) < 1e-8 ? 'Cuadrado' : 'Rectángulo'}</strong><span className={selected.role === 'extension' ? 'is-extension' : ''}>{selected.role === 'extension' ? 'Ampliación propuesta' : 'Referencia de dibujo'}</span></div>
         <div className="cad-design-dimensions">
           <label className="cad-studio-field" htmlFor={`${id}-width`}>{selected.kind === 'circle' ? 'Diámetro (m)' : 'Ancho (m)'}<input id={`${id}-width`} inputMode="decimal" type="text" value={fields.width || ''} onInput={() => editDimension('width')} onChange={event => update('width', event.target.value)} /></label>
           {selected.kind !== 'circle' && <label className="cad-studio-field" htmlFor={`${id}-depth`}>Fondo (m)<input id={`${id}-depth`} inputMode="decimal" type="text" value={fields.depth || ''} onInput={() => editDimension('depth')} onChange={event => update('depth', event.target.value)} /></label>}
         </div>
         {polygon && <p className="cad-shape-size-note">Ancho y fondo corresponden al marco de la figura antes del giro. Cambiarlos ajusta todos sus puntos.</p>}
         <label className="cad-studio-field" htmlFor={`${id}-name`}>Nombre<input id={`${id}-name`} type="text" maxLength={60} value={fields.label || ''} onChange={event => update('label', event.target.value)} /></label>
-        <label className="cad-studio-field" htmlFor={`${id}-role`}>Uso en el escenario<select id={`${id}-role`} value={fields.role || 'furniture'} onChange={event => update('role', event.target.value)}><option value="furniture">Mobiliario o referencia</option><option value="extension">Ampliación propuesta</option></select></label>
+        <label className="cad-studio-field" htmlFor={`${id}-role`}>Uso en el escenario<select id={`${id}-role`} value={fields.role || 'furniture'} onChange={event => update('role', event.target.value)}><option value="furniture">Referencia de dibujo</option><option value="extension">Ampliación propuesta</option></select></label>
         {selected.kind !== 'circle' && <label className="cad-studio-field" htmlFor={`${id}-rotation`}>Rotación (°)<input id={`${id}-rotation`} type="text" inputMode="decimal" value={fields.rotation ?? '0'} onChange={event => update('rotation', event.target.value)} /></label>}
         {error && <p className="cad-design-error" role="alert">{error}</p>}
         <button className="cad-studio-primary" type="submit" disabled={!scale}>Aplicar medidas</button>
@@ -143,10 +143,10 @@ export default function ScaledDesignPanel({shapes, selectedId, scale, showShapes
       <label className="cad-inline-check cad-design-visibility"><input type="checkbox" checked={showShapes} disabled={isDrawing} onChange={event => onShowShapes(event.target.checked)} /> Mostrar figuras en el plano</label>
       {!showShapes && <p className="cad-studio-description">Ocultas solo en el visor; las ampliaciones siguen incluidas en el escenario.</p>}
     </>}
-    <details className="cad-design-shortcuts"><summary>Atajos de mobiliario</summary><p>Empieza con una medida sugerida y cambia su forma o tamaño.</p><div className="cad-design-presets">
+    <details className="cad-design-shortcuts"><summary>Figuras predeterminadas</summary><p>Empieza con una medida sugerida y cambia su forma o tamaño.</p><div className="cad-design-presets">
+      <button type="button" className="cad-extension-preset" disabled={!canCreate || isDrawing} onClick={() => onAdd('extension')}><span aria-hidden="true">▱</span>Ampliación <small>3,00 × 4,00 m</small></button>
       <button type="button" disabled={!canCreate || isDrawing} onClick={() => onAdd('table')}><span aria-hidden="true">▭</span>Mesa <small>1,60 × 0,90 m</small></button>
       <button type="button" disabled={!canCreate || isDrawing} onClick={() => onAdd('circle')}><span aria-hidden="true">○</span>Círculo <small>Ø 1,00 m</small></button>
-      <button type="button" className="cad-extension-preset" disabled={!canCreate || isDrawing} onClick={() => onAdd('extension')}><span aria-hidden="true">▱</span>Ampliación <small>3,00 × 4,00 m</small></button>
     </div></details>
     {shapes.length === 0 && scale && !isDrawing && <p className="cad-design-empty">Elige una herramienta y dibuja directamente sobre el plano. La forma y el tamaño los defines tú.</p>}
     <p className="cad-studio-footnote">Las figuras son propuestas editables. El archivo CAD original conserva su geometría. Solo las figuras marcadas como ampliación participan en la ocupación del escenario.</p>

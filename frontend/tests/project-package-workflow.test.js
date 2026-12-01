@@ -236,6 +236,31 @@ test('trying the fictional example preserves the real drawing scale and figures'
   assert.ok(container.querySelector('.project-package'), 'the real ZIP selection was retained');
 });
 
+test('a standalone plan defaults to an expansion and retains the drawing when users choose an interior activity', async () => {
+  const workType = container.querySelector('#work-type');
+  assert.equal(workType.value, 'expansion');
+  assert.equal(container.querySelector('.obra-handoff'), null);
+  const drawing = await upload('Huella.dxf');
+  await click('Inspeccionar mi plano');
+  const form = requests[0].body;
+  assert.equal(form.get('work_type'), 'expansion');
+  assert.deepEqual(form.getAll('activities'), ['new_space']);
+  assert.equal(form.get('review_scope'), 'drawing_study');
+  assert.equal(form.has('irm'), false);
+  const result = inspectionFor();
+  delete result.blueprint.package;
+  result.blueprint.filename = drawing.name;
+  await finish(requests[0], result);
+
+  await setValue(workType, 'remodel');
+  const link = container.querySelector('.obra-handoff a');
+  assert.equal(link.href, 'https://jayjayanton.github.io/ObraMetrica/');
+  assert.equal(link.target, '_blank');
+  assert.ok(link.relList.contains('noopener'));
+  assert.ok(container.querySelector('.cad-measurements'), 'the open drawing remains available');
+  assert.equal(requests.length, 1, 'changing the activity does not transfer a drawing or trigger analysis');
+});
+
 test('a standalone structural drawing study works before an IRM exists and retains its geometry', async () => {
   const archive = await openPackage();
   await setValue(container.querySelector('#work-type'), 'structural');
@@ -285,6 +310,7 @@ test('replacing a drawing cancels an in-flight IRM attachment and prevents stale
 });
 
 test('an optional IRM travels with a repair drawing and each subsequent ZIP member', async () => {
+  await setValue(container.querySelector('#work-type'), 'repair');
   const archive = await upload();
   assert.match(container.querySelector('label[for="irm-upload"]').textContent, /opcional/);
   assert.equal(button('Inspeccionar mi proyecto').disabled, false);
