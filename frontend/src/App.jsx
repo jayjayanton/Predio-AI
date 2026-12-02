@@ -1184,12 +1184,12 @@ export default function App() {
       <header className="header">
         <button type="button" className="brand app-header-brand" aria-label="PredioAI · Inicio" onClick={() => navigate('home')}>
           <span className="brand-mark" aria-hidden="true"><svg width="24" height="26" viewBox="0 0 24 26" fill="none"><path d="M3 7 12 2l9 5v12l-9 5-9-5V7Z" stroke="currentColor" strokeWidth="1.5"/><path d="m3 7 9 5 9-5M12 12v12M7.5 4.5l9 5v12" stroke="currentColor" strokeWidth="1.5"/></svg></span>
-          <span><strong>Predio<span>AI</span></strong><small>ANÁLISIS PREDIAL</small></span>
+          <span><strong>Predio<span>AI</span></strong></span>
         </button>
         <nav className="primary-nav" aria-label="Navegación principal">
           {[['home','Inicio'],['property','Mi predio'],['explore','Explorar mapa'],['blueprints','Planos y huella'],['selection','Selección']].map(([key,label]) => <button key={key} type="button" className={page === key ? 'active' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}{key === 'selection' && <span className="nav-count">{savedParcels.length}</span>}</button>)}
         </nav>
-        <div className="header-context"><span>Quito, Ecuador</span><span className="version">Versión piloto</span></div>
+        <div className="header-context"><span className="header-location">Quito, Ecuador</span><button type="button" className="header-open-app" onClick={() => navigate('property')}>Abrir aplicación</button></div>
       </header>
 
       <main id="main-content" className="workspace-main" tabIndex={-1}>
