@@ -1,0 +1,63 @@
+name: iPhone WebKit production smoke test
+on:
+  push:
+    branches: ['diagnostics/iphone-webkit-20261208']
+permissions:
+  contents: read
+jobs:
+  iphone-webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install WebKit test browser
+        run: |
+          npm install --no-audit --no-fund --no-save playwright@1.56.1
+          npx playwright install --with-deps webkit
+      - name: Exercise published site with iPhone Safari profile
+        run: |
+          node <<'JS'
+          const {webkit, devices} = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const browser = await webkit.launch({headless:true});
+            const context = await browser.newContext({...devices['iPhone 13'], locale:'es-EC', timezoneId:'America/Guayaquil'});
+            const page = await context.newPage();
+            const apiCalls = [];
+            page.on('requestfailed', req => {
+              if (req.url().includes('predioai-api.onrender.com')) console.log('API request failure:', req.failure()?.errorText);
+            });
+            page.on('response', res => {
+              if (res.url().includes('predioai-api.onrender.com')) {
+                apiCalls.push(res.status());
+                console.log('API response:', new URL(res.url()).pathname.split('/').slice(0,4).join('/'), res.status());
+              }
+            });
+            page.on('pageerror', err => console.log('Page error:', err.message));
+            try {
+              await page.goto('https://jayjayanton.github.io/Predio-AI/', {waitUntil:'domcontentloaded',timeout:60000});
+              console.log('Engine:',browser.browserType().name(),'profile: iPhone 13, mobile/touch');
+              console.log('User agent:',await page.evaluate(()=>navigator.userAgent));
+              await page.getByRole('button',{name:'Mi predio',exact:true}).click();
+              await page.locator('#identifierType').selectOption('n_predio');
+              // Public sample from the repository README, not a user's private property.
+              await page.getByRole('textbox',{name:'Número de predio',exact:true}).fill('627739');
+              const responsePromise = page.waitForResponse(res=>res.url().includes('/api/predios/n_predio/627739'),{timeout:85000});
+              await page.getByRole('button',{name:'Buscar predio',exact:true}).click();
+              const response = await responsePromise;
+              assert.equal(response.status(),200,'Cadastral API status');
+              const payload=await response.json();
+              assert.ok(payload.features?.length,'API returned at least one feature');
+              await page.getByText('627739',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+              assert.equal(await page.getByText('Load failed',{exact:true}).count(),0);
+              assert.ok(await page.locator('.leaflet-overlay-pane svg path').count()>0,'Parcel map paths present');
+              console.log('PASS: iPhone WebKit profile displayed the cadastral record and map paths.');
+            } catch (err) {
+              console.log('FAIL:',err.message);
+              console.log('Visible error:',await page.locator('[role=alert]').allTextContents().catch(()=>[]));
+              process.exitCode=1;
+            } finally { await browser.close(); }
+          })().catch(err=>{console.error(err);process.exitCode=1;});
+          JS
