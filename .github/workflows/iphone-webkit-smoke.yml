@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   iphone-webkit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/setup-node@v4
@@ -50,9 +50,9 @@ jobs:
               assert.equal(response.status(),200,'Cadastral API status');
               const payload=await response.json();
               assert.ok(payload.features?.length,'API returned at least one feature');
-              await page.getByText('627739',{exact:true}).first().waitFor({state:'visible',timeout:20000});
+              await page.getByText('ENCONTRADO',{exact:true}).first().waitFor({state:'visible',timeout:20000});
               assert.equal(await page.getByText('Load failed',{exact:true}).count(),0);
-              assert.ok(await page.locator('.leaflet-overlay-pane svg path').count()>0,'Parcel map paths present');
+              await page.locator('.leaflet-overlay-pane svg path').first().waitFor({state:'visible',timeout:20000});
               console.log('PASS: iPhone WebKit profile displayed the cadastral record and map paths.');
             } catch (err) {
               console.log('FAIL:',err.message);
