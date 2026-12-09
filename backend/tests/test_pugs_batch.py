@@ -1,6 +1,8 @@
 """Offline tests of tiled PUGS spatial joins (no municipal HTTP calls)."""
 import asyncio
 
+import pytest
+from app import pugs_batch
 from app.pugs_batch import CACHE, TILE_SIZE, spatial_screen
 
 
@@ -130,3 +132,45 @@ def test_polygon_hole_excludes_empty_interior():
     result = asyncio.run(spatial_screen([p], fetch_tile=fetch))
     assert result["results"][0]["status"] == "single_zone"
     assert 99.0 <= result["results"][0]["zones"][0]["_overlap_percent"] <= 100.0
+
+
+def test_tile_budget_is_checked_before_enumeration(monkeypatch):
+    monkeypatch.setattr(pugs_batch, "MAX_TILES", 2)
+    bounds = (-78.498, -0.199, -78.472, -0.198)
+    assert len(pugs_batch._tiles_for_bounds(bounds)) == 2
+
+    def unexpected_range(*args):
+        pytest.fail("Over-budget coverage should be rejected before enumerating tile keys")
+
+    monkeypatch.setattr(pugs_batch, "range", unexpected_range, raising=False)
+    with pytest.raises(ValueError, match="Parcel extent"):
+        pugs_batch._tiles_for_bounds((-78.498, -0.199, -78.449, -0.198))
+
+
+def test_malformed_feature_fields_follow_batch_error_contract():
+    async def fetch(tile):
+        return []
+
+    feature = parcel("107", -78.498, -0.199, -78.497, -0.198)
+    feature["geometry"] = "unavailable"
+    result = asyncio.run(spatial_screen([feature], fetch_tile=fetch))
+    assert result["results"][0]["status"] == "unavailable"
+    assert result["tile_requests"] == 0
+
+    feature["properties"] = "unavailable"
+    with pytest.raises(ValueError, match="valid n_predio"):
+        asyncio.run(spatial_screen([feature], fetch_tile=fetch))
+
+
+def test_combined_vertex_budget_prevents_fetch(monkeypatch):
+    monkeypatch.setattr(pugs_batch, "MAX_VERTICES", 9)
+
+    async def fetch(tile):
+        pytest.fail("An over-budget batch must not fetch zoning data")
+
+    parcels = [
+        parcel("108", -78.498, -0.199, -78.497, -0.198),
+        parcel("109", -78.496, -0.197, -78.495, -0.196),
+    ]
+    with pytest.raises(ValueError, match="Too many parcel vertices"):
+        asyncio.run(spatial_screen(parcels, fetch_tile=fetch))

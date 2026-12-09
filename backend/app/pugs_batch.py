@@ -89,6 +89,8 @@ def _tiles_for_bounds(bounds):
     west, south, east, north = bounds
     x0, x1 = math.floor(west / TILE_SIZE), math.floor(east / TILE_SIZE)
     y0, y1 = math.floor(south / TILE_SIZE), math.floor(north / TILE_SIZE)
+    if (x1 - x0 + 1) * (y1 - y0 + 1) > MAX_TILES:
+        raise ValueError("Parcel extent exceeds supported tiled screening area")
     return {(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)}
 
 
@@ -192,13 +194,18 @@ async def spatial_screen(features: list[dict[str, Any]], *, fetch_tile=None):
     """Screen at most 100 supplied parcels; failures never imply eligibility."""
     if not 1 <= len(features) <= MAX_PARCELS:
         raise ValueError("Provide 1 to 100 cadastral features")
-    if sum(_vertices((f.get("geometry") or {}).get("coordinates")) for f in features) > MAX_VERTICES:
-        raise ValueError("Too many parcel vertices in one request")
-
     parcels, errors, needed = {}, {}, {}
     identifiers = []
+    vertex_count = 0
     for feature in features:
-        ident = str((feature.get("properties") or {}).get("n_predio") or "").strip()
+        geometry = feature.get("geometry")
+        if isinstance(geometry, dict):
+            vertex_count += _vertices(geometry.get("coordinates"))
+            if vertex_count > MAX_VERTICES:
+                raise ValueError("Too many parcel vertices in one request")
+
+        properties = feature.get("properties")
+        ident = str(properties.get("n_predio") or "").strip() if isinstance(properties, dict) else ""
         if not ident.isdigit() or len(ident) > 25:
             raise ValueError("Every cadastral feature needs a valid n_predio")
         if ident in parcels or ident in errors:
@@ -207,8 +214,6 @@ async def spatial_screen(features: list[dict[str, Any]], *, fetch_tile=None):
         try:
             polygon = _valid_shape(feature)
             tiles = _tiles_for_bounds(polygon.bounds)
-            if len(tiles) > MAX_TILES:
-                raise ValueError("Parcel extent exceeds supported tiled screening area")
             parcels[ident] = project_polygon(polygon)
             needed[ident] = tiles
         except (ValueError, TypeError) as exc:

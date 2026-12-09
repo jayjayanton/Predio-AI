@@ -77,3 +77,20 @@ test('late success after cancellation cannot populate a future cached page',asyn
   const retry=query.range(0,1);release();await retry;
   assert.equal(calls,2);
 });
+
+test('switching sort order preserves recently used rows within one shared budget', async () => {
+  const {client, requests} = fixture({maxRows: 3});
+  const byId = client.open(definition);
+  const byArea = client.open({...definition, orderByFields: explorerOrdering('largest')});
+
+  await byId.range(0, 1);
+  await byArea.range(0, 2);
+  await byId.range(0, 1);
+  await byArea.range(2, 1);
+  await byId.range(0, 1);
+  assert.equal(requests.length, 3, 'recently used first ordering still fits');
+  await byArea.range(0, 1);
+  assert.equal(requests.length, 4, 'least recently used row must be fetched again');
+  assert.equal(requests.at(-1).orderByFields, explorerOrdering('largest'));
+  assert.equal(requests.at(-1).resultOffset, '0');
+});

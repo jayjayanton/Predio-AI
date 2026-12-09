@@ -39,22 +39,36 @@ export function createExplorerQueryClient({fetcher, now = () => Date.now(), ttlM
     const key = JSON.stringify([source, where]);
     let snapshot = snapshots.get(key);
     if (!snapshot || snapshot.expires <= now()) {
-      snapshot = {id: ++generation, expires: now() + ttlMs, count: null, orders: new Map()};
+      snapshot = {id: ++generation, expires: now() + ttlMs, count: null, orders: new Map(), recent: new Set()};
     }
     snapshots.delete(key);
     snapshots.set(key, snapshot);
     while (snapshots.size > maxFilters) snapshots.delete(snapshots.keys().next().value);
     if (!snapshot.orders.has(orderByFields)) snapshot.orders.set(orderByFields, new Map());
     const rows = snapshot.orders.get(orderByFields);
+    // Share a single eviction order across all sort orders without rescanning their rows.
+    const recent = snapshot.recent;
     const request = (params, signal) => fetchExplorerJson(`${source}?${new URLSearchParams({where, ...params})}`, {signal}, fetcher);
-    const remember = (index, feature) => {
-      // Access-order eviction bounds all orderings in this filter snapshot.
-      rows.delete(index); rows.set(index, feature);
-      let retained = [...snapshot.orders.values()].reduce((total, map) => total + map.size, 0);
-      for (const map of snapshot.orders.values()) {
-        while (retained > maxRows && map.size) { map.delete(map.keys().next().value); retained--; }
+    function touch(entry) {
+      recent.delete(entry);
+      recent.add(entry);
+    }
+    function remember(index, feature) {
+      const existing = rows.get(index);
+      if (existing) {
+        existing.feature = feature;
+        touch(existing);
+        return;
       }
-    };
+      const entry = {rows, index, feature};
+      rows.set(index, entry);
+      recent.add(entry);
+      if (recent.size > maxRows) {
+        const oldest = recent.values().next().value;
+        oldest.rows.delete(oldest.index);
+        recent.delete(oldest);
+      }
+    }
     return {
       id: `${key}|${snapshot.id}|${orderByFields}`,
       async count(signal) {
@@ -71,8 +85,12 @@ export function createExplorerQueryClient({fetcher, now = () => Date.now(), ttlM
         const end = offset + size;
         while (index < end) {
           if (signal?.aborted) throw abortError();
-          if (rows.has(index)) {
-            const feature = rows.get(index); remember(index, feature); features.push(feature); index++; continue;
+          const entry = rows.get(index);
+          if (entry) {
+            touch(entry);
+            features.push(entry.feature);
+            index++;
+            continue;
           }
           let missingEnd = index + 1;
           while (missingEnd < end && missingEnd - index < 1000 && !rows.has(missingEnd)) missingEnd++;
