@@ -1,5 +1,9 @@
 """Tests for integrated renovation document endpoint."""
 from io import BytesIO
+import asyncio
+import time
+
+import httpx
 
 import fitz
 import pytest
@@ -191,3 +195,60 @@ def test_large_document_response_compresses_without_changing_contract():
     assert int(compressed.headers["content-length"]) < int(plain.headers["content-length"])
     health = client.get("/api/health", headers={"Accept-Encoding": "gzip"})
     assert "content-encoding" not in health.headers
+
+def test_pdf_slot_is_shared_and_recovers_after_timeout(monkeypatch):
+    from app import main
+
+    contents = pdf("COS PB: 40%")
+    files = {"file": ("example.pdf", contents, "application/pdf")}
+
+    async def check():
+        started = asyncio.Event()
+        run_sync = main.to_process.run_sync
+
+        async def slow_worker(func, *args, **kwargs):
+            started.set()
+            return await run_sync(time.sleep, 10, **kwargs)
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as session:
+            with monkeypatch.context() as patch:
+                patch.setattr(main, "PDF_TIMEOUT_SECONDS", 0.8)
+                patch.setattr(main.to_process, "run_sync", slow_worker)
+                first = asyncio.create_task(session.post("/api/blueprints/inspect", files=files))
+                await asyncio.wait_for(started.wait(), 2)
+                busy = await session.post("/api/irm/extract", files=files)
+                assert busy.status_code == 503
+                assert (await session.get("/api/health")).status_code == 200
+                assert (await first).status_code == 504
+            response = await session.post("/api/blueprints/inspect", files=files)
+            assert response.status_code == 200
+            assert response.json()["pages"] == 1
+            assert response.json()["page_info"][0]["text_characters"] > 0
+
+    asyncio.run(check())
+
+
+@pytest.mark.parametrize("path,fixture,status", [
+    ("/api/blueprints/inspect", b"not a PDF", 400),
+    ("/api/irm/extract", b"not a PDF", 422),
+    ("/api/blueprints/inspect", b"%PDF-", 422),
+])
+def test_standalone_pdf_validation(path, fixture, status):
+    response = client.post(path, files={"file": ("example.pdf", fixture, "application/pdf")})
+    assert response.status_code == status
+
+
+@pytest.mark.parametrize("path", ["/api/blueprints/inspect", "/api/irm/extract"])
+def test_standalone_pdf_page_and_upload_limits(path, monkeypatch):
+    from app import main
+
+    with fitz.open() as document:
+        for _ in range(101):
+            document.new_page()
+        data = document.tobytes()
+    files = {"file": ("example.pdf", data, "application/pdf")}
+    assert client.post(path, files=files).status_code == 422
+    monkeypatch.setattr(main, "MAX_UPLOAD", len(data) - 1)
+    assert client.post(path, files=files).status_code == 413

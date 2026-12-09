@@ -21,6 +21,9 @@ Supported identifiers:
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import BoundedSemaphore
+
+from anyio import BrokenWorkerProcess, fail_after, to_process
 
 from fastapi import (
     FastAPI,
@@ -33,6 +36,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.concurrency import run_in_threadpool
 
+from .document_analysis import analyze_document, CadImportBusyError, inspect_blueprint_pdf
 from .dwg_conversion import DwgConversionError, converter_available
 
 from .municipal import (
@@ -270,119 +274,51 @@ async def property_details(
 MAX_UPLOAD = 15 * 1024 * 1024
 
 
-@app.post("/api/blueprints/inspect")
-async def inspect_blueprint(
-    file: UploadFile = File(...)
-):
-    """
-    Inspect an authorized architectural PDF.
+# The two standalone PDF routes share one native parser worker per API process.
+# Refuse excess work before copying the upload into application memory.
+_PDF_SLOT = BoundedSemaphore(1)
+PDF_TIMEOUT_SECONDS = 30
 
-    Extract:
-        - Page count
-        - Page dimensions
-        - Vector drawing count
-        - Text character count
 
-    The PDF is processed in memory and is not
-    deliberately stored by this endpoint.
-
-    No architectural measurements are inferred yet.
-    """
-
-    # --------------------------------------------------------
-    # Validate file extension
-    # --------------------------------------------------------
-
-    if (
-        not file.filename
-        or not file.filename.lower().endswith(".pdf")
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Only PDF documents are supported"
-        )
-
-    # --------------------------------------------------------
-    # Read and validate file size
-    # --------------------------------------------------------
-
-    data = await file.read(MAX_UPLOAD + 1)
-
-    if len(data) > MAX_UPLOAD:
-        raise HTTPException(
-            status_code=413,
-            detail="PDF exceeds 15 MB limit"
-        )
-
-    # --------------------------------------------------------
-    # Validate PDF signature
-    # --------------------------------------------------------
-
-    if not data.startswith(b"%PDF-"):
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid PDF signature"
-        )
-
-    # --------------------------------------------------------
-    # Inspect PDF
-    # --------------------------------------------------------
-
+async def parse_standalone_pdf(file: UploadFile, *, legacy: bool):
+    if not _PDF_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Another PDF is being processed; try again shortly")
     try:
-        import fitz
+        data = await file.read(MAX_UPLOAD + 1)
+        if len(data) > MAX_UPLOAD:
+            detail = "PDF exceeds 15 MB limit" if legacy else "IRM exceeds 15 MB"
+            raise HTTPException(status_code=413, detail=detail)
+        if legacy and not data.startswith(b"%PDF-"):
+            raise HTTPException(status_code=400, detail="Invalid PDF signature")
 
-        document = fitz.open(
-            stream=data,
-            filetype="pdf"
-        )
+        # PyMuPDF requires process isolation from other active parser threads.
+        # Cancellation kills the worker before another upload can take this slot.
+        with fail_after(PDF_TIMEOUT_SECONDS):
+            if legacy:
+                return await to_process.run_sync(inspect_blueprint_pdf, data, cancellable=True)
+            return await to_process.run_sync(analyze_document, data, file.filename or "", "irm", cancellable=True)
+    except TimeoutError as exc:
+        raise HTTPException(status_code=504, detail="PDF processing timed out") from exc
+    except BrokenWorkerProcess as exc:
+        raise HTTPException(status_code=503, detail="PDF worker unavailable") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        _PDF_SLOT.release()
 
-        try:
-            pages = len(document)
 
-            if pages == 0 or pages > 100:
-                raise ValueError(
-                    "Invalid page count"
-                )
-
-            page_info = []
-
-            for page in document:
-
-                page_info.append({
-                    "page": page.number + 1,
-                    "width_pt": round(
-                        page.rect.width, 2
-                    ),
-                    "height_pt": round(
-                        page.rect.height, 2
-                    ),
-                    "vector_drawings": len(
-                        page.get_drawings()
-                    ),
-                    "text_characters": len(
-                        page.get_text()
-                    )
-                })
-
-        finally:
-            document.close()
-
-    except Exception as exc:
-        raise HTTPException(
-            status_code=422,
-            detail="Unable to parse PDF"
-        ) from exc
-
-    # --------------------------------------------------------
-    # Return inspection results
-    # --------------------------------------------------------
-
+@app.post("/api/blueprints/inspect")
+async def inspect_blueprint(file: UploadFile = File(...)):
+    """Count pages, drawings and text in an authorized architectural PDF."""
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF documents are supported")
+    page_info = await parse_standalone_pdf(file, legacy=True)
     return {
         "filename": Path(file.filename).name,
-        "pages": pages,
+        "pages": len(page_info),
         "page_info": page_info,
         "stored": False,
-        "measurements_available": False
+        "measurements_available": False,
     }
 
 
@@ -394,7 +330,6 @@ async def inspect_blueprint(
 # ============================================================
 from typing import Literal
 from fastapi import Form
-from .document_analysis import analyze_document, CadImportBusyError
 from .project_package import analyze_project_package, MAX_PACKAGE_BYTES
 from .work_activities import requires_irm, validate_activities
 from .location_analysis import transform_coordinates
@@ -531,13 +466,7 @@ async def analyze_project_documents(
 # Uploaded PDF is processed in memory, never stored on the server.
 @app.post("/api/irm/extract")
 async def extract_irm(file: UploadFile = File(...)):
-    content = await file.read(MAX_UPLOAD + 1)
-    if len(content) > MAX_UPLOAD:
-        raise HTTPException(status_code=413, detail="IRM exceeds 15 MB")
-    try:
-        result = analyze_document(content, file.filename or "", "irm")
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    result = await parse_standalone_pdf(file, legacy=False)
     return {
         "filename": result["filename"],
         "candidate_irm_fields": result.get("candidate_irm_fields", {}),
