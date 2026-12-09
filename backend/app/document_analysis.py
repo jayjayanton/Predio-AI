@@ -114,6 +114,26 @@ def _validate(data: bytes, filename: str, allowed: set[str]) -> str:
     return ext
 
 
+def inspect_blueprint_pdf(data: bytes) -> list[dict]:
+    """Read the page counts exposed by the original blueprint inspector."""
+    import fitz
+
+    try:
+        with fitz.open(stream=data, filetype="pdf") as document:
+            if not 1 <= len(document) <= MAX_PAGES:
+                raise ValueError("Invalid page count")
+            return [
+                {"page": page.number + 1,
+                 "width_pt": round(page.rect.width, 2),
+                 "height_pt": round(page.rect.height, 2),
+                 "vector_drawings": len(page.get_drawings()),
+                 "text_characters": len(page.get_text())}
+                for page in document
+            ]
+    except Exception as exc:
+        raise ValueError("Unable to parse PDF") from exc
+
+
 def _pdf(data: bytes, role: str) -> dict:
     import fitz
     from .drawing_geometry import pdf_primitives, drawing_view
