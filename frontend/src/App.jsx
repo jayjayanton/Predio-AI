@@ -751,7 +751,7 @@ export default function App() {
       // Changing an already linked parcel is handled by the document reset effect.
       setData(body); setDetailsCollapsed(false); setStep('property');
       if (openFicha) {
-        setIdentifierType('n_predio'); setIdentifier(value);
+        setIdentifierType(type); setIdentifier(value);
         setAudience('developer'); setPage('property');
         window.location.hash = routeForPage('property');
       }
@@ -764,13 +764,16 @@ export default function App() {
     }
   }
 
-  async function search(event) {
-    event.preventDefault();
-    const value = identifier.trim();
+  async function searchByIdentifier(type, value, openFicha = false) {
     if (!/^\d{1,25}$/.test(value)) { setError('Ingresa un identificador numérico válido.'); return; }
-    if (identifierType === 'clave_cata' && value.length > 10) { setError('La clave catastral no puede superar los 10 dígitos.'); return; }
-    setStep('property');
-    await lookupPredio(identifierType, value);
+    if (type === 'clave_cata' && value.length > 10) { setError('La clave catastral no puede superar los 10 dígitos.'); return; }
+    if (!openFicha) setStep('property');
+    await lookupPredio(type, value, openFicha);
+  }
+
+  function search(event) {
+    event.preventDefault();
+    return searchByIdentifier(identifierType, identifier.trim());
   }
 
   function clearIndividualPredioSearch() {
@@ -1187,13 +1190,34 @@ export default function App() {
           <span><strong>Predio<span>AI</span></strong></span>
         </button>
         <nav className="primary-nav" aria-label="Navegación principal">
-          {[['home','Inicio'],['property','Mi predio'],['explore','Explorar mapa'],['blueprints','Planos y huella'],['selection','Selección']].map(([key,label]) => <button key={key} type="button" className={page === key ? 'active' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}{key === 'selection' && <span className="nav-count">{savedParcels.length}</span>}</button>)}
+          {[
+            ['home','Inicio'], ['property','Mi predio'], ['explore','Explorar mapa','Mapa'],
+            ['blueprints','Planos y huella','Planos'], ['selection','Selección']
+          ].map(([key,label,short]) => (
+            <button key={key} type="button" className={page === key ? 'active' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>
+              {short ? <><span className="nav-long">{label}</span><span className="nav-short">{short}</span></> : label}
+              {key === 'selection' && savedParcels.length > 0 && <span className="nav-count">{savedParcels.length}</span>}
+            </button>
+          ))}
         </nav>
-        <div className="header-context"><span className="header-location">Quito, Ecuador</span><button type="button" className="header-open-app" onClick={() => navigate('property')}>Abrir aplicación</button></div>
+        <div className="header-context">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>
+          </svg>
+          Quito, Ecuador
+        </div>
       </header>
 
       <main id="main-content" className="workspace-main" tabIndex={-1}>
-      {page === 'home' && <ProductOverview onExplore={() => navigate('explore')} onConsult={() => navigate('property')} onBlueprints={() => navigate('blueprints')} onAnalytics={() => navigate('analytics')} />}
+      {page === 'home' && <ProductOverview
+        onExplore={() => navigate('explore')} onBlueprints={() => navigate('blueprints')} onAnalytics={() => navigate('analytics')}
+        onConsult={type => {
+          if (!properties && type !== identifierType) { setIdentifierType(type); setIdentifier(''); }
+          navigate('property');
+        }}
+        onLookup={(type, value) => searchByIdentifier(type, value, true)}
+        onEdit={() => setError('')} loading={loading} slowLookup={slowLookup} error={error}
+      />}
       {page === 'selection' && <SelectionPage records={savedParcels} onExplore={() => navigate('explore')} onOpen={openExplorePredio} onRemove={id => { setSavedParcels(current => current.filter(p => p.n_predio !== id)); setSelectionNotice(`Predio ${id} retirado de la selección.`); }} onImport={importParcels} onIrmReview={setIrmReviewStatus} onEnrich={enrichImportedPredios} loading={loading} error={error} storageAvailable={storageAvailable} />}
       {page === 'analytics' && <AnalyticsRoadmap onExplore={() => navigate('explore')} onSelection={() => navigate('selection')} />}
       {isWorkspace && <>
@@ -1237,7 +1261,7 @@ export default function App() {
       {page === 'blueprints' && step === 'property' && <div className="plan-property-return"><p>Busca el predio al que corresponde el plano. También puedes volver al plano y medirlo antes de vincularlo al catastro.</p><button type="button" className="secondary" onClick={() => setStep('project')}>Continuar con mis planos →</button></div>}
       {audience === 'explorer' && <section id="predio-query-selector" className="development-search-criteria" aria-label="Criterios de exploración de terrenos">
         <div className="gis-search-heading">
-          <div><span className="eyebrow">BÚSQUEDA TERRITORIAL</span><h1>Encuentra el predio que estás buscando.</h1></div>
+          <div><span className="eyebrow">BÚSQUEDA TERRITORIAL</span><h1>Buscar por zona y superficie</h1></div>
           <button type="button" className="secondary gis-edit-search" aria-expanded={exploreSearchOpen}
             onClick={()=>setExploreSearchOpen(open=>!open)}>{exploreSearchOpen?'Ocultar criterios':'Editar búsqueda'}</button>
         </div>
@@ -1382,15 +1406,7 @@ export default function App() {
           </div>
           <div className="sidebar-panel-content">
 
-          <div className="eyebrow">
-            QUITO · ECUADOR
-          </div>
-
-          <h1>Consulta tu predio<br /><em>en Quito.</em></h1>
-
-          <p className="intro">
-            Busca por número de predio o clave catastral para ver su superficie, sus límites en el mapa y su información urbanística.
-          </p>
+          <h1>{properties ? `Predio ${properties.n_predio}` : 'Consulta predial'}</h1>
 
           {/* PROPERTY SEARCH */}
 
@@ -1400,7 +1416,7 @@ export default function App() {
           >
 
             <label htmlFor="identifierType">
-              BUSCAR PREDIO POR
+              Buscar por
             </label>
 
             <select
@@ -1760,9 +1776,7 @@ export default function App() {
           ) : (
 
             <div className="empty">
-              Busque por clave catastral o número de predio
-              para consultar los datos municipales
-              y ubicar el lote asociado.
+              Al consultar un predio verás su superficie, linderos y datos municipales.
             </div>
 
           )}
@@ -1940,7 +1954,7 @@ export default function App() {
           </nav>
             </> : <div className="predio-reel-empty explorer-empty" role="status">
               <span className="empty-map-symbol" aria-hidden="true">▧</span>
-              <strong>{exploreBusy ? 'Buscando coincidencias…' : exploreError ? 'La búsqueda no pudo completarse' : exploreCount === 0 ? 'No encontramos coincidencias' : 'El territorio, a tu alcance.'}</strong>
+              <strong>{exploreBusy ? 'Buscando coincidencias…' : exploreError ? 'La búsqueda no pudo completarse' : exploreCount === 0 ? 'No encontramos coincidencias' : 'Resultados de la búsqueda'}</strong>
               <p>{exploreBusy ? 'Consultando atributos y límites catastrales. Puedes seguir explorando el mapa.' : exploreError ? 'Tus criterios se conservan. Pulsa Buscar predios para intentarlo de nuevo.' : exploreCount === 0 ? 'Amplía el rango de superficie o quita algún filtro para explorar más alternativas.' : 'Define tus criterios y busca. Aquí verás los predios para revisar su ficha o agregarlos a tu selección.'}</p>
               {exploreCount === 0 && <button type="button" className="secondary" onClick={() => {setExploreSearchOpen(true); document.getElementById('predio-query-selector')?.scrollIntoView({behavior:scrollBehavior()});}}>Ajustar criterios</button>}
             </div>}

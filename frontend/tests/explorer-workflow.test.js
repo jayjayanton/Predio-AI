@@ -178,3 +178,31 @@ test('the homepage distinguishes the footprint scenario, official plan requests 
   assert.match(estimateCopy, /varios ambientes|varias habitaciones|varios cuartos/i);
   assert.match(estimateCopy, /profesional|equipo|contratista|arquitect[oa]|constructora/i);
 });
+
+test('home lookup validates input locally and opens the correct cadastral key, preserving leading zeros', async () => {
+  await click('Inicio');
+  // Let the navigation event settle before simulating an in-flight request.
+  await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
+  const input = container.querySelector('.parcel-lookup input');
+  const enter = async value => act(async () => {
+    Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(input, value);
+    input.dispatchEvent(new dom.window.Event('input', {bubbles: true}));
+  });
+  await enter('bad-id');
+  await click('Consultar predio');
+  assert.equal(requests.length, 0);
+  assert.match(container.querySelector('[role="alert"]').textContent, /numérico/);
+
+  await click('Clave catastral');
+  assert.equal(input.value, '');
+  assert.equal(container.querySelector('[role="alert"]'), null);
+  await enter('0012345678');
+  await click('Consultar predio');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, 'https://predio-api.test/api/predios/clave_cata/0012345678');
+  assert.equal(input.disabled, true);
+  await finish(requests[0], collection(0, 1));
+  assert.equal(window.location.hash, '#predio');
+  assert.equal(container.querySelector('#identifierType').value, 'clave_cata');
+  assert.equal(container.querySelector('#predio').value, '0012345678');
+});

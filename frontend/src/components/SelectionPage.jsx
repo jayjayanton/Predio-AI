@@ -146,7 +146,7 @@ export default function SelectionPage({ records, onExplore, onOpen, onRemove, on
   const remaining = SELECTION_LIMIT - records.length;
   return <section className="portfolio-page selection-portfolio" aria-labelledby="selection-title">
     <div className="workspace-heading">
-      <div><span className="eyebrow">CARTERA DE PROYECTOS</span><h1 id="selection-title">Tus predios, en un solo lugar.</h1><p>Reúne hasta {SELECTION_LIMIT} predios para gestionarlos uno por uno. Compara hasta {COMPARISON_LIMIT} a la vez y consulta el IRM individualmente.</p></div>
+      <div><span className="eyebrow">CARTERA DE PROYECTOS</span><h1 id="selection-title">Predios guardados</h1><p>Reúne hasta {SELECTION_LIMIT} predios para gestionarlos uno por uno. Compara hasta {COMPARISON_LIMIT} a la vez y consulta el IRM individualmente.</p></div>
       <button type="button" className="secondary" onClick={onExplore}>Explorar mapa ↗</button>
     </div>
     <div className="selection-toolbar"><span>{records.length} de {SELECTION_LIMIT} predios · {storageAvailable ? 'Identificadores guardados en este navegador' : 'Solo durante esta sesión'}</span><div className="portfolio-toolbar-actions">{records.some(p => p.source === 'pdf') && <button type="button" className="secondary" onClick={fillMunicipalData} disabled={enriching} aria-busy={enriching}>{enriching ? 'Consultando…' : 'Completar datos municipales · hasta 10'}</button>}{records.length > 0 && <button type="button" className="secondary" onClick={exportCSV}>Exportar cartera CSV ↓</button>}</div></div>
