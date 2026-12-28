@@ -354,3 +354,6 @@ Carga uno o hasta cinco IRM sin planos: el análisis comienza automáticamente,
 recorta imagen satelital, pendiente y geología al catastro, compara predios y
 descarga informes individuales o un PDF conjunto con mapas y recomendaciones.
 Consulta [la metodología y sus límites](docs/SITE_FEASIBILITY.md).
+
+### Atlas Quito · nearby development context
+In Análisis territorial, every valid IRM additionally loads the public Atlas Quito inventory, reviewed precedent evidence and architecture dataset. Counts are registration rows (which can repeat unit/phase), not buildings. Reviewed references use the same cumulative 500 m, 2 km and 5 km point-distance convention as Atlas's Entorno predial; source dates, level definitions, approximate location and construction-stage evidence stay separate. A dated copy of the reviewed evidence is included only as a labeled fallback if the remote file is unavailable. The interactive cross-link passes coordinates and the basic floor count via a URL fragment, not the IRM or owner information. Maps use historical IGM imagery where available and not as evidence of current construction. A different project's PUGS or advertised height is not transferable permission.

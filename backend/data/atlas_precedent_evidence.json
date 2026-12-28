@@ -1,0 +1,281 @@
+{
+  "schema_version": 1,
+  "reviewed": "2026-12-28",
+  "method": "Referentes revisados por fuentes públicas; no son licencias. Distancia aproximada al punto IRM; puntos de registro VIS/VIP no equivalen a coordenadas de predio. Las fases y registros repetidos no son edificios distintos.",
+  "zoning_source": "https://geoquito.quito.gob.ec/server/rest/services/web_reference_dmot/plan_de_uso_y_gestion_del_suelo_2024/MapServer/60",
+  "projects": [
+    {
+      "id": "carmen-amelia",
+      "name": "Carmen Amelia · Novark",
+      "kind": "Casas",
+      "lat": -0.127,
+      "lon": -78.456,
+      "location_note": "Punto redondeado del registro VIS/VIP en Atlas; ubicación Carmen Bajo corroborada por promotor.",
+      "levels": 2,
+      "level_note": "Dos plantas habitables más terraza accesible; no se cuenta la terraza como piso.",
+      "status": "En construcción (por fases)",
+      "status_note": "Promotor: dos etapas construidas, una en obra y una prevista. Sin verificación de campo.",
+      "sources": [
+        {
+          "label": "Novark · ficha del conjunto",
+          "url": "https://novarkconstructora.com/carmen-amelia/"
+        }
+      ],
+      "catalog_ids": [
+        "vis:MIDUVI-2021-AM022-PVIP-1522"
+      ],
+      "zoning": [
+        {
+          "cod_uso_pr": "RUB",
+          "uso_prin": "RUB",
+          "cod_edi_ba": "C21",
+          "pisos_ba": "2",
+          "cos_pb_ba": "60",
+          "cod_edi_gm": "N/D",
+          "pisos_gm": "No aplica",
+          "cos_pb_gm": "No aplica",
+          "cod_pit": "CA-PITU020",
+          "tratamient": "Desarrollo"
+        }
+      ],
+      "units": 288,
+      "asking_from_usd": 80000,
+      "area_note": "87 m² habitables; 146 m² totales anunciados",
+      "sales_sold": null,
+      "sales_total": null,
+      "sector": "CARMEN BAJO",
+      "zoning_note": "Consulta PUGS 2024 al punto de referencia, 28/12/2026. No confirma zonificación del polígono, permiso ni excepción aplicada."
+    },
+    {
+      "id": "calma-01",
+      "name": "Casas Calma 01",
+      "kind": "Casas",
+      "lat": -0.124,
+      "lon": -78.454,
+      "location_note": "Punto de registro VIS/VIP; no trasladar a Calma II.",
+      "levels": null,
+      "level_note": "No se ha comprobado el número de pisos de esta fase.",
+      "status": "En construcción (registro histórico)",
+      "status_note": "Estado del registro Atlas 10/02/2023; estado actual no verificado. El estudio USFQ 2021 refiere un conjunto Calma de 40 casas, no identifica esta fase.",
+      "sources": [
+        {
+          "label": "Registro Atlas VIS/VIP · fuente del catálogo",
+          "url": "https://jdordonez1997.github.io/mapa-miti-miti/"
+        },
+        {
+          "label": "USFQ · estudio de conjunto Calma",
+          "url": "https://repositorio.usfq.edu.ec/handle/23000/10531"
+        }
+      ],
+      "catalog_ids": [
+        "vis:MIDUVI-2023-AM0011-PVIP-400"
+      ],
+      "zoning": [
+        {
+          "cod_uso_pr": "RUM",
+          "uso_prin": "RUM",
+          "cod_edi_ba": "B7",
+          "pisos_ba": "3",
+          "cos_pb_ba": "50",
+          "cod_edi_gm": "N/D",
+          "pisos_gm": "No aplica",
+          "cos_pb_gm": "No aplica",
+          "cod_pit": "CA-PITU020",
+          "tratamient": "Desarrollo"
+        }
+      ],
+      "units": null,
+      "asking_from_usd": null,
+      "area_note": null,
+      "sales_sold": null,
+      "sales_total": null,
+      "sector": "CARMEN BAJO",
+      "zoning_note": "Consulta PUGS 2024 al punto de referencia, 28/12/2026. No confirma zonificación del polígono, permiso ni excepción aplicada."
+    },
+    {
+      "id": "anturios",
+      "name": "Anturios Plaza · Tamayo",
+      "kind": "Departamentos",
+      "lat": -0.1357,
+      "lon": -78.4565,
+      "location_note": "Punto de registro VIS/VIP; dirección Pasaje N52M entre De las Nueces y De los Nogales corroborada por promotor; predio no verificado.",
+      "levels": 4,
+      "level_note": "Promotor describe edificio de cuatro pisos; sin desglose respecto a calle ni subsuelos.",
+      "status": "En construcción (registro 2026)",
+      "status_note": "Registro Atlas VIS/VIP 02/06/2026; promotor comercializa el proyecto y describe pagos durante obra; avance actual no inspeccionado.",
+      "sources": [
+        {
+          "label": "Tamayo · ficha y especificaciones",
+          "url": "https://tamayoconstructores.com/project/anturios-plaza/"
+        },
+        {
+          "label": "Folleto 2025",
+          "url": "https://tamayoconstructores.com/wp-content/uploads/2025/09/ANTURIOS-PLAZA-Brochure-2025.pdf"
+        }
+      ],
+      "catalog_ids": [
+        "vis:MIT-2026-AM25-54-PVIS-262"
+      ],
+      "zoning": [
+        {
+          "cod_uso_pr": "RUM",
+          "uso_prin": "RUM",
+          "cod_edi_ba": "D14",
+          "pisos_ba": "3",
+          "cos_pb_ba": "50",
+          "cod_edi_gm": "N/D",
+          "pisos_gm": "No aplica",
+          "cos_pb_gm": "No aplica",
+          "cod_pit": "EE-PITU021",
+          "tratamient": "Mejoramiento gradual"
+        }
+      ],
+      "units": 51,
+      "asking_from_usd": 56500,
+      "area_note": "60,34–80,44 m² anunciados",
+      "sales_sold": null,
+      "sales_total": null,
+      "sector": "",
+      "zoning_note": "Consulta PUGS 2024 al punto de referencia, 28/12/2026. No confirma zonificación del polígono, permiso ni excepción aplicada."
+    },
+    {
+      "id": "santa-catalina",
+      "name": "Torres Santa Catalina · Geopromotores",
+      "kind": "Departamentos",
+      "lat": -0.132,
+      "lon": -78.471,
+      "location_note": "Punto aproximado común de varias fases de registro VIS/VIP; Av. Eloy Alfaro al norte de SOLCA. No es el centro predial.",
+      "levels": 10,
+      "level_note": "Ficha académica USFQ histórica indica 10 pisos cuando estaba en planos. Anuncio de 2026 en piso 9 corrobora nivel nominal alto; altura final y pisos de etapa 3 no verificados.",
+      "status": "En construcción (etapa 3)",
+      "status_note": "Web del proyecto: etapa 3 en construcción, etapa 4 preventa; no se extrapola número de pisos a todas las torres.",
+      "sources": [
+        {
+          "label": "Web del proyecto · etapas",
+          "url": "https://www.santacatalina.ec/"
+        },
+        {
+          "label": "USFQ · ficha N-008 / ZP-008",
+          "url": "https://repositorio.usfq.edu.ec/jspui/bitstream/23000/12588/1/327744.pdf#page=145"
+        },
+        {
+          "label": "Anuncio 2026 · piso 9",
+          "url": "https://geopropiedadesecuador.com/propiedad/19161"
+        }
+      ],
+      "catalog_ids": [
+        "vis:MIT-2025-AM25-54-PVIP-1785-M",
+        "vis:MIDUVI-2025-AM0001-PVIP-825",
+        "vis:MIDUVI-2023-AM0011-PVIP-2478",
+        "vis:MIDUVI-2025-AM0001-PVIP-614",
+        "vis:MIDUVI-2025-AM0001-PVIS-104",
+        "vis:MIDUVI-2024-AM0023-PVIS-002",
+        "vis:MIDUVI-2025-AM0023-PVIS-038",
+        "vis:MIDUVI-2024-AM0023-PVIS-241",
+        "vis:MIDUVI-2025-AM0001-PVIS-133"
+      ],
+      "zoning": [
+        {
+          "cod_uso_pr": "CSE",
+          "uso_prin": "CSE",
+          "cod_edi_ba": "A101",
+          "pisos_ba": "4",
+          "cos_pb_ba": "50",
+          "cod_edi_gm": "N/D",
+          "pisos_gm": "No aplica",
+          "cos_pb_gm": "No aplica",
+          "cod_pit": "EE-PITU019",
+          "tratamient": "Potenciación"
+        }
+      ],
+      "units": null,
+      "asking_from_usd": null,
+      "area_note": null,
+      "sales_sold": null,
+      "sales_total": null,
+      "sector": "",
+      "zoning_note": "Consulta PUGS 2024 al punto de referencia, 28/12/2026. No confirma zonificación del polígono, permiso ni excepción aplicada."
+    },
+    {
+      "id": "high-park",
+      "name": "High Park Living · GLS",
+      "kind": "Departamentos",
+      "lat": -0.125974,
+      "lon": -78.481146,
+      "location_note": "Pin Waze publicado por el promotor; no es lindero catastral verificado.",
+      "levels": 16,
+      "level_note": "Catálogo BGR 2026 anuncia 16 pisos; proveedor Gyptech menciona 15, posible diferencia de conteo. El PUGS en el pin asigna máximo 16; licencia y conteo final no comprobados.",
+      "status": "En construcción (BDE 17/11/2026)",
+      "status_note": "Banco de Desarrollo del Ecuador: 78% de ejecución al 17/11/2026; 269 departamentos previstos y 87 vendidos. No equivale a avance actual.",
+      "sources": [
+        {
+          "label": "GLS · ficha, pin y oferta",
+          "url": "https://www.glsconstructores.com/proyectos/ver/1/high-park-living"
+        },
+        {
+          "label": "BDE · boletín 135-2026",
+          "url": "https://bde.fin.ec/kichwa/269-familias-avanzan-hacia-su-hogar-propio-con-el-financiamiento-del-bde/"
+        },
+        {
+          "label": "BGR · catálogo 2026, p. 33",
+          "url": "https://www.bgr.com.ec/resources/pdf/catalogos/catalogo-inmobiliario-sierra.pdf#page=33"
+        },
+        {
+          "label": "Gyptech · conteo alternativo",
+          "url": "https://es.linkedin.com/posts/gyptechec_optimizar-los-tiempos-de-ejecuci%C3%B3n-y-minimizar-activity-7498182439177990144-hFlA"
+        }
+      ],
+      "catalog_ids": [
+        "vis:MIDUVI-2024-0023-PVIP-2365"
+      ],
+      "zoning": [
+        {
+          "cod_uso_pr": "RUA",
+          "uso_prin": "RUA",
+          "cod_edi_ba": "A76",
+          "pisos_ba": "10",
+          "cos_pb_ba": "40",
+          "cod_edi_gm": "A80",
+          "pisos_gm": "16",
+          "cos_pb_gm": "40",
+          "cod_pit": "LD-PITU042",
+          "tratamient": "Potenciación"
+        }
+      ],
+      "units": 269,
+      "asking_from_usd": 94900,
+      "area_note": "55–75 m² anunciados; precio desde no emparejado con área",
+      "sales_sold": 87,
+      "sales_total": 269,
+      "sector": "",
+      "zoning_note": "Consulta PUGS 2024 al punto de referencia, 28/12/2026. No confirma zonificación del polígono, permiso ni excepción aplicada."
+    },
+    {
+      "id": "calma-ii",
+      "name": "Conjunto Habitacional Calma II",
+      "kind": "Casas y departamentos",
+      "lat": null,
+      "lon": null,
+      "location_note": "Sector Carmen Bajo, Llano Chico; coordenadas de esta fase no verificadas. No se imputa distancia ni se confunde con Calma 01.",
+      "levels": 3,
+      "level_note": "Tres plantas de las 22 casas; no se conoce la altura del bloque de 15 departamentos.",
+      "status": "En comercialización; fase por verificar",
+      "status_note": "Portal muestra entrega diciembre 2027 y etiquetas de etapa ambiguas; no demuestra obra en curso.",
+      "sources": [
+        {
+          "label": "Plusvalía · anuncio del proyecto",
+          "url": "https://www.plusvalia.com/propiedades/proyecto/ememhoin-conjunto-habitacional-calma-ii-sector-el-carmen-bajo-91033119.html"
+        }
+      ],
+      "catalog_ids": [],
+      "zoning": [],
+      "units": 37,
+      "asking_from_usd": 64990,
+      "area_note": "62–101 m² totales; precio inicial no emparejado con área",
+      "sales_sold": null,
+      "sales_total": null,
+      "sector": "CARMEN BAJO",
+      "zoning_note": ""
+    }
+  ]
+}

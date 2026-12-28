@@ -15,13 +15,14 @@ import fitz
 import httpx
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from pyproj import Geod
+from pyproj import Geod, Transformer
 from shapely.geometry import Point, box, shape, mapping
 from shapely.ops import transform, unary_union
 from shapely import make_valid
 from shapely.errors import GEOSException
 from .location_analysis import transform_coordinates, SIRES_BOUNDS
 from .spatial_geometry import valid_polygon, project_polygon, PROJECTION, transfer_limit
+from .atlas_context import ATLAS, load_atlas, neighborhood, atlas_link
 from .geotechnical_context import nearby_observations, SOURCE as GEOTECH_SOURCE, CITATION as GEOTECH_CITATION
 
 BASE = "https://geoquito.quito.gob.ec/server/rest/services/"
@@ -44,7 +45,7 @@ SLOPE_LABELS = ["0–5%", "5–15%", "15–30%", "30–45%", "≥45%"]
 PILOT = {
     "predio": "247315", "sector": "CARMEN BAJO", "parish": "LLANO CHICO",
     "date": "2026/08/04", "area": 10000.0, "graphic_area": 10092.7,
-    "cos_pb": 80.0, "cos_total": 240.0, "floors": 3, "height": 12,
+    "cos_pb": 80.0, "cos_total": 240.0, "floors": 3, "height": 12, "general_max_floors": None, "general_max_status": "not_assigned",
     "land_use": "(RUM-2) Residencial Urbano de Media Densidad tipo 2",
     "regularized": "NO", "rights": "SI", "services": "SI",
     "point": {"x": 504667.74, "y": 9986343.50},
@@ -92,17 +93,17 @@ def parse_irm(content: bytes) -> dict:
         if not re.search(r"INFORME\s+DE\s+REGULACI[ÓO]N\s+METROPOLITANA", all_text, re.I):
             raise ValueError("No se reconoció un IRM de Quito. Verifica que el PDF tenga texto seleccionable.")
         rows = [_rows(p) for p in doc]
-        def val(label, *, pages=None, before_previous=False):
+        def val(label, *, pages=None, before_previous=False, column=None, allow_na=False):
             values = []
             for i, lines in enumerate(rows):
                 if pages is not None and i not in pages:
                     continue
                 prior = min([r[1] for r in lines if "ORDENANZA ANTERIOR" in r[4].upper()] or [float("inf")])
                 for x0,y0,x1,y1,t in lines:
-                    if not re.fullmatch(label, t.strip(), re.I) or (before_previous and y0 >= prior):
+                    if not re.fullmatch(label, t.strip(), re.I) or (before_previous and y0 >= prior) or (column=="left" and x0>=doc[i].rect.width*.45) or (column=="right" and x0<doc[i].rect.width*.45):
                         continue
                     right = sorted((r for r in lines if r[0] >= x1-1 and abs((r[1]+r[3]-y0-y1)/2) < 3.6), key=lambda r:r[0])
-                    if right and right[0][4].strip().upper() not in {"N/A", "-", ""}:
+                    if right and right[0][4].strip().upper() not in ({"","-"} if allow_na else {"N/A", "-", ""}):
                         values.append(right[0][4][:180])
             vals = list(dict.fromkeys(values))
             return vals[0] if len(vals) == 1 else None
@@ -129,15 +130,20 @@ def parse_irm(content: bytes) -> dict:
         if (rights or "").upper() in {"SI", "SÍ"}:
             flags.append("Predio en derechos y acciones: verificar titularidad y autorizaciones.")
         date = re.search(r"FECHA DE CONSULTA\s*(\d{4}[/\-]\d{2}[/\-]\d{2})", all_text)
+        general_max=val(r"N[uú]mero de pisos\s*:",pages=[0],column="right",allow_na=True)
+        max_code=val(r"C[oó]digo edif\. m[aá]xima\s*:",pages=[0],column="right",allow_na=True)
+        max_num=parse_number(general_max) if general_max else None
+        max_status="not_assigned" if (general_max or "").upper()=="N/A" or (max_code or "").upper()=="N/A" else "assigned" if max_num is not None else "unknown"
         return {
             "predio": pid, "point": point, "date": date[1] if date else None,
             "sector": val(r"Barrio/Sector\s*:", pages=[0]), "parish": val(r"Parroquia\s*:", pages=[0]),
             "area": numeric(r"[ÁA]rea seg[uú]n escritura\s*:", pages=[0]),
             "graphic_area": numeric(r"[ÁA]rea gr[aá]fica\s*\(Sistema catastral\)\s*:", pages=[0]),
-            "cos_pb": numeric(r"COS PB\s*:", before_previous=True),
-            "cos_total": numeric(r"COS total\s*:", before_previous=True),
-            "floors": numeric(r"N[uú]mero de pisos\s*:", before_previous=True),
-            "height": numeric(r"Altura de pisos\s*:", before_previous=True),
+            "cos_pb": numeric(r"COS PB\s*:", before_previous=True,column="left"),
+            "cos_total": numeric(r"COS total\s*:", before_previous=True,column="left"),
+            "floors": numeric(r"N[uú]mero de pisos\s*:", before_previous=True,column="left"),
+            "height": numeric(r"Altura de pisos\s*:", before_previous=True,column="left"),
+            "general_max_floors": max_num if max_status=="assigned" else None, "general_max_status":max_status,
             "land_use": val(r"Uso suelo espec[ií]fico\s*:", pages=[0]),
             "regularized": regular, "rights": rights,
             "services": val(r"Factibilidad de servicios\s*:?", before_previous=True),
@@ -852,6 +858,71 @@ async def layer_result(client, layer, bounds, parcel, ref, sem):
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, GEOSException):
         return unavailable(key,title,url)
 
+def atlas_background(bounds):
+    """Historical regional context from the same verified IGM WMS. No inferred current structures."""
+    if not box(*IGM_ORTHO_BOUNDS).covers(box(*bounds)):return None
+    size=720
+    params={"SERVICE":"WMS","VERSION":"1.1.1","REQUEST":"GetMap","LAYERS":IGM_ORTHO_LAYER,"STYLES":"","SRS":"EPSG:4326",
+            "BBOX":",".join(map(str,bounds)),"WIDTH":size,"HEIGHT":size,"FORMAT":"image/png","TRANSPARENT":"TRUE"}
+    try:
+        with httpx.Client(timeout=12,follow_redirects=False) as c:
+            with c.stream("GET",IGM_ORTHO,params=params) as r:
+                r.raise_for_status()
+                if not r.headers.get("content-type","").startswith("image/png"):return None
+                content=bytearray()
+                for chunk in r.iter_bytes():
+                    content.extend(chunk)
+                    if len(content)>5_000_000:return None
+        with Image.open(io.BytesIO(content)) as im:
+            if im.size!=(size,size):return None
+            rgba=np.asarray(im.convert("RGBA"))
+        valid=(rgba[:,:,3]>0)&np.any(rgba[:,:,:3]!=0,axis=2)
+        if np.mean(valid)<.9:return None
+        rgb=rgba[:,:,:3].copy();rgb[~valid]=(181,184,185)
+        # Moderate desaturation for legible labels, no change to locations.
+        gray=np.mean(rgb,axis=2,keepdims=True)
+        rgb=np.uint8(rgb*.6+gray*.2+255*.2)
+        return rgb,bounds
+    except (httpx.HTTPError,OSError,ValueError):return None
+
+
+async def atlas_precedents(client,parcel,ref,irm):
+    point=ref if ref is not None else parcel.representative_point() if parcel is not None else None
+    if point is None:return unavailable("atlas_precedents","Referentes inmobiliarios · Atlas Quito",ATLAS,"No hay punto de referencia.")
+    try:
+        catalog,evidence,docs,origin=await load_atlas(client)
+        m=neighborhood({"lat":point.y,"lon":point.x},catalog,evidence,docs,irm.get("floors"),irm.get("sector"))
+        m["origin"]=origin
+        base=m["basic_floors"]
+        m["atlas_url"]=atlas_link(point,base)
+        detail=("Radios acumulativos desde el punto de referencia del IRM (no distancias al lindero). "+origin+" · revisión de fuentes "+str(m["reviewed_date"] or "sin fecha")+
+                ". Registros de catálogo pueden representar unidades o fases repetidas; no son conteos de edificios. Las ubicaciones VIS/VIP son aproximadas; el PUGS en el punto no certifica zonificación predial, licencia ni derechos transferibles. Estado de obra, pisos sobre/bajo rasante y conteos requieren evidencia por torre. No se ha inspeccionado la obra.")
+        if not m["catalog_available"]:detail+=" Catálogo de registros no disponible; solo referentes revisados."
+        if not m["benchmark_available"]:detail+=" Datos adicionales de benchmarking arquitectónico no disponibles."
+        higher=m["rings"][-1]["higher"]
+        summary=f"{len(m['reviewed'])} referentes revisados dentro de 5 km; "+(f"{higher} con más niveles reportados que los {base:g} pisos básicos del IRM." if higher is not None else "sin dato básico de pisos comparable.")
+        radii=(5000,2000)
+        bounds_by_radius={r:square_bounds(bbox_for(point,r*1.07)) for r in radii}
+        backgrounds=await asyncio.gather(*(asyncio.to_thread(atlas_background,bounds_by_radius[r]) for r in radii))
+        background_by_radius=dict(zip(radii,backgrounds))
+        m["background_note"]="Cartografía base: ortofoto histórica IGM 12/06/2023 (cuando disponible); no prueba el estado actual de obra." if any(x is not None for x in backgrounds) else "Sin ortofoto regional válida; mapa de puntos y radios."
+        detail+=" "+m["background_note"]
+        def render(radius):
+            utm=transform(PROJECTION.transform,point)
+            reverse=Transformer.from_crs(32717,4326,always_xy=True).transform
+            raster=background_by_radius[radius]
+            ring_color="#eaf5f2" if raster is not None else "#547888"
+            rings=[(transform(reverse,utm.buffer(r)).boundary,ring_color) for r in (500,2000,5000) if r<=radius]
+            dots=[(Point(p["lon"],p["lat"]),"#9aa49c",None) for p in m["candidates"] if p["distance_m"]<=radius]
+            dots.extend((Point(p["lon"],p["lat"]),"#b85b35" if base is not None and p["levels"] is not None and p["levels"]>base else "#28806d",p["map_label"]) for p in m["reviewed"] if p["distance_m"]<=radius)
+            return chart(bounds_by_radius[radius],parcel,point,overlays=rings,points=dots,raster=raster,parcel_color="#ffce32" if raster is not None else "#143b4b",
+                         legend=[("Más pisos reportados","#b85b35"),("Otros referentes","#28806d"),("Registros candidatos","#9aa49c"),("Radios de consulta",ring_color)]+([("Ortofoto IGM 2023","#a6ad99")] if raster is not None else [])+[("Puntos aproximados","#73887a")],
+                         title=f"Referentes Atlas Quito · {radius/1000:g} km")
+        return {"key":"atlas_precedents","title":"Referentes inmobiliarios · Atlas Quito","status":"available" if m["reviewed"] else "no_features","summary":summary,
+                "source":ATLAS+"entorno.html","detail":detail,"metrics":m,"image":render(5000),"context_image":render(2000)}
+    except (ValueError,TypeError,KeyError,OSError,httpx.HTTPError,GEOSException):
+        return unavailable("atlas_precedents","Referentes inmobiliarios · Atlas Quito",ATLAS,"No se obtuvo evidencia válida de Atlas; no significa ausencia de proyectos.")
+
 
 def recommendations(irm, layers, project, parcel):
     indexed={l["key"]:l for l in layers}
@@ -884,6 +955,9 @@ def recommendations(irm, layers, project, parcel):
     subsurface=indexed.get("subsurface",{}).get("metrics",{})
     if subsurface.get("location_count"):
         rec.append({"level":"review","title":"Evidencia histórica del subsuelo","text":f"Se encontraron {subsurface['location_count']} ubicaciones geotécnicas dentro de 2 km. Usar los perfiles y ensayos cercanos para planificar la investigación del terreno, nunca para asignar parámetros al predio."})
+    if indexed.get("atlas_precedents",{}).get("metrics"):
+        rec.append({"level":"review","title":"Precedentes de altura y mercado",
+                    "text":"Comparar referentes documentados de Atlas y su PUGS de referencia. Un edificio cercano no otorga derechos a este predio. Revisar IRM, permisos por torre, posibles planes parciales y redistribución de COS con el municipio; no incorporar pisos adicionales a la proyección de inversión sin confirmación."})
     if indexed.get("subgrade"):
         rec.append({"level":"review","title":"Niveles bajo rasante","text":"Contrastar el desnivel y los perfiles regionales con una sección de proyecto y las cotas reales de las vías. No inferir profundidad, número de sótanos ni capacidad subterránea a partir del relieve."})
     rec.append({"level":"required","title":"Cimentación, excavaciones y agua subterránea","text":"Antes de decidir cimentaciones, sótanos, muros o excavaciones, solicitar estudio geotécnico específico: sondeos, ensayos de resistencia, estratigrafía, profundidad a roca, aguas subterráneas, estabilidad y asentamientos. No se ha medido humedad actual ni capacidad portante del predio."})
@@ -915,10 +989,12 @@ async def analyze(irm,project):
             async def ortho():
                 try:return await asyncio.to_thread(orthophoto,parcel,ref)
                 except Exception:return unavailable("orthophoto","Ortofotografía aérea IGM de alta resolución",IGM_ORTHO,"Sin cobertura de ortofoto IGM 2023 válida para esta ubicación; usar contexto Sentinel-2 y visor externo.")
-            layers=await asyncio.gather(imagery(),ortho(),topography(),cadastre_context(client,parcel,ref,irm["predio"]),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
+            layers=await asyncio.gather(imagery(),ortho(),topography(),cadastre_context(client,parcel,ref,irm["predio"]),atlas_precedents(client,parcel,ref,irm),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
             layers=[*layers[:2],*layers[2],*layers[3:]]
     layers=list(layers)
-    if target is None:layers.append(unavailable("cadastre_context","Entorno catastral",CADASTRE))
+    if target is None:
+        layers.append(unavailable("cadastre_context","Entorno catastral",CADASTRE))
+        layers.append(unavailable("atlas_precedents","Referentes inmobiliarios · Atlas Quito",ATLAS,"No hay punto de referencia."))
     try:layers.append(await asyncio.to_thread(geotech_context,parcel,ref))
     except (OSError,ValueError,KeyError,TypeError,GEOSException):layers.append(unavailable("subsurface","Evidencia geotécnica del subsuelo",GEOTECH_SOURCE))
     layers.insert(next((i+1 for i,l in enumerate(layers) if l["key"]=="slope"),len(layers)),subgrade_screening(layers,parcel))
@@ -959,6 +1035,17 @@ def report_pdf(result):
             page.insert_text((38,y),line,fontsize=size,fontname="hebo" if bold else "helv",color=(.10,.20,.18))
             y+=size+4
         y+=7
+    def source_link(label,url):
+        nonlocal y
+        from .atlas_context import safe_url
+        u=safe_url(url)
+        if not u:return
+        if y>775:new("Continuación del informe")
+        label=(str(label)+" | "+urlparse(u).netloc)[:104]
+        page.insert_text((38,y),label,fontsize=9,color=(.08,.35,.48))
+        width=fitz.get_text_length(label,fontname="helv",fontsize=9)
+        page.insert_link({"kind":fitz.LINK_URI,"from":fitz.Rect(38,y-10,min(557,38+width),y+3),"uri":u})
+        y+=17
     def image(data):
         nonlocal y
         if not data:return
@@ -1014,6 +1101,9 @@ def report_pdf(result):
     for k,label in (("area","Área según escritura (m²)"),("graphic_area","Área gráfica IRM (m²)"),("land_use","Uso de suelo"),("cos_pb","COS PB (%)"),("cos_total","COS total (%)"),("floors","Pisos"),("height","Altura (m)"),("services","Factibilidad declarada de servicios")):
         v=irm.get(k)
         text(f"{label}: {v if v is not None else 'No detectado'}",10)
+    if irm.get("general_max_status")=="not_assigned":text("Edificabilidad general máxima: N/A (no asignada en IRM).",10)
+    elif irm.get("general_max_status")=="assigned":text(f"Pisos de edificabilidad general máxima: {irm.get('general_max_floors')}",10)
+    else:text("Edificabilidad general máxima: no detectada; verificar IRM.",10)
     for k,label in (("footprint_m2","Ocupación teórica PB"),("total_m2","Área computable total teórica")):
         if k in result["capacity"]: text(f"{label}: {result['capacity'][k]:,.2f} m² (antes de afectaciones; no es área autorizada).",10)
     new("Recomendaciones y condiciones")
@@ -1038,6 +1128,50 @@ def report_pdf(result):
             text("Distribución de celdas: "+"; ".join(f"{c['label']}: {c['percent']}%" for c in l["metrics"]["classes"]),10)
         if l.get("image"):image(l["image"])
         text("Fuente: "+l["source"],10)
+        if l["key"]=="atlas_precedents" and l.get("metrics"):
+            m=l["metrics"]
+            for ring in m["rings"]:
+                text(f"Radio {ring['radius_m']} m: {ring['records'] if ring['records'] is not None else 'sin datos de'} registros; {ring['reviewed']} referentes revisados; {ring['higher'] if ring['higher'] is not None else 'sin dato de'} con más pisos reportados que el IRM.",10)
+            if l.get("context_image"):
+                new("Referentes cercanos · 2 km")
+                text("Mapa ampliado. Los círculos son de 500 m y 2 km, medidos desde el punto de referencia. Los números corresponden al listado siguiente.",10)
+                image(l["context_image"])
+                text("Fuente: Atlas Quito · inventario y fuentes revisadas. Puntos no son linderos.",10)
+            new("Comparación de alturas y obra")
+            text("El listado distingue alturas publicadas, evidencia de avance de obra, zona en el punto y datos no comprobados. No extrapolar una altura de torre a toda una fase ni tomar un anuncio como licencia.",10)
+            for p in m["reviewed"]+m["unlocated"]:
+                distance_text=f" — aprox. {p['distance_m']/1000:.2f} km" if p['distance_m'] is not None else " — sin ubicación verificada"
+                heading=(p.get("map_label","")+". " if p.get("map_label") else "")+p["name"]+distance_text
+                blocks=[f"Pisos reportados: {p['levels'] if p['levels'] is not None else 'no verificados'}. {p.get('level_note') or ''}",
+                        (p.get("status") or "Estado no verificado")+". "+(p.get("status_note") or ""),
+                        p.get("location_note") or "Precisión no verificada."]
+                if p.get("units"):blocks.append(f"Unidades reportadas: {p['units']}.")
+                if p.get("asking_from_usd"):blocks.append(f"Oferta desde USD {p['asking_from_usd']:,.0f}. {p.get('area_note') or ''}. No se infiere USD/m² al dividir rangos sin identificar unidad.")
+                if p.get("sales_sold") is not None and p.get("sales_total"):blocks.append(f"Ventas acumuladas: {p['sales_sold']} de {p['sales_total']} ({100*p['sales_sold']/p['sales_total']:.1f}%). No es tasa mensual; fecha de referencia en fuente.")
+                for z in p.get("zoning") or []:blocks.append(f"PUGS en el punto: {z.get('cod_uso_pr')}, {z.get('cod_edi_ba')}, {z.get('pisos_ba')} pisos básicos y máximo {z.get('pisos_gm')}; {z.get('tratamient')}. {p.get('zoning_note') or ''}")
+                needed=25+sum(14*max(1,len(textwrap.wrap(b,95)))+7 for b in blocks)+17*len(p["sources"])
+                if y+needed>780:new("Comparación de alturas y obra")
+                section(heading)
+                for b in blocks:text(b,10)
+                for src in p["sources"]:source_link(src["label"],src["url"])
+            source_link("PUGS municipal · capa Uso de suelo y edificabilidad",m.get("zoning_source"))
+            if m["candidates"]:
+                new("Registros cercanos por verificar")
+                text("Lista de hasta 25 registros de Atlas (incluye fases repetidas y referentes ya revisados). No se interpreta como proyectos únicos ni como construcción comprobada.",10)
+                for p in m["candidates"]:
+                    text(f"{p.get('name') or 'Sin nombre'} | {p['distance_m']/1000:.2f} km | {p.get('stage') or 'Sin dato'} | {p.get('asOf') or 'Sin fecha'}",10)
+                source_link("Abrir Atlas Quito para registros y fuentes",m["atlas_url"])
+            new("Decisión preliminar de composición")
+            if m["basic_floors"]:
+                text(f"IRM: {m['basic_floors']:g} pisos básicos. El número de niveles reportados por otro proyecto no modifica este dato.",11,True)
+            if irm.get("general_max_status")=="not_assigned":text("Edificabilidad general máxima: N/A. No se ha identificado un derecho asignado para una torre de mayor altura.",11,True)
+            elif irm.get("general_max_status")=="assigned":text(f"Máximo general consignado en IRM: {irm.get('general_max_floors')} pisos; verificar condiciones aplicables.",10)
+            if result["capacity"].get("total_m2"):text(f"COS total teórico: {result['capacity']['total_m2']:,.0f} m² computables, antes de afectaciones. No es área vendible ni superficie autorizada.",10)
+            text("Las reglas de pendientes negativas, redistribución del COS y planes parciales deben verificarse de forma individual. No asumir 10 pisos porque exista un edificio cercano de 10 o más.",10)
+            source_link("PUGS · condiciones de altura y aprovechamiento", "https://habitat.quito.gob.ec/wp-content/uploads/2025/07/PLAN-DE-USO-Y-GESTION-DEL-SUELO.pdf#page=138")
+            text("Escenario base: evaluar bloques dentro de la edificabilidad del IRM, área computable y restricciones. Escenarios de mayor altura: únicamente como hipótesis condicionadas a confirmación municipal y geotécnica. No suponer que un nivel bajo rasante es vendible, ni que se pueden sumar automáticamente redistribución y subsuelos.",10)
+            text("Comparar con Atlas la oferta por tipología, área, precio y ventas fechadas; las tasas de absorción requieren cortes comparables, no desaparición de anuncios.",10)
+            source_link("Abrir comparación interactiva",m["atlas_url"])
         if l["key"] in ("elevation","slope"):
             if l.get("metrics",{}).get("sources"):
                 for source in l["metrics"]["sources"]:
@@ -1121,7 +1255,7 @@ def combined_report(entries, project):
         layers={l["key"]:l for l in r["layers"]}
         line(f"Predio {r['irm']['predio']} | {r['irm'].get('parish') or 'Parroquia no detectada'}",True)
         line(f"Área catastral: {r['parcel'].get('area_m2') if r['parcel'].get('area_m2') is not None else 'No disponible'} m²")
-        for key in ("cadastre_context","elevation","slope","subgrade","geology","subsurface","landslide","road_local","imagery","orthophoto"):
+        for key in ("cadastre_context","elevation","slope","subgrade","atlas_precedents","geology","subsurface","landslide","road_local","imagery","orthophoto"):
             l=layers.get(key)
             if l: line(l["title"]+": "+l["summary"])
         if r["recommendations"]: line("Paso prioritario de revisión: "+r["recommendations"][0]["title"])

@@ -227,3 +227,40 @@ def test_regional_terrain_comparison_and_fallback(monkeypatch):
     assert all(l["metrics"]["source_label"]=="Copernicus DSM ~30 m" and not l.get("comparison_image") for l in fallback)
     monkeypatch.setattr(sf,"read_copernicus_terrain",fail)
     assert all(l["status"]=="unavailable" for l in sf.terrain_layers(bounds,parcel,ref))
+
+
+def test_atlas_nearby_distinct_sources_and_cumulative_buffers():
+    import json
+    from app.atlas_context import neighborhood,EVIDENCE,distance,atlas_link
+    from shapely.geometry import Point
+    evidence=json.loads(EVIDENCE.read_text())
+    # Registry rows can repeat a development; curated evidence is one row.
+    p={"lat":-.123448593613,"lon":-78.45808809766}
+    catalog={"projects":[{"id":"a","name":"Registro 1","lat":-.124,"lon":-78.454,"stage":"Histórico"},
+                         {"id":"b","name":"Registro 2","lat":-.124,"lon":-78.454,"stage":"Histórico"}]}
+    r=neighborhood(p,catalog,evidence,{"buildings":[]},3,"CARMEN BAJO")
+    assert r["rings"][0]["records"]==2 and r["rings"][-1]["records"]==2
+    assert r["rings"][1]["higher"]==2 and r["rings"][-1]["higher"]==3
+    assert len([x for x in r["reviewed"] if x["id"]=="santa-catalina"])==1
+    assert next(x for x in r["reviewed"] if x["id"]=="high-park")["levels"]==16
+    assert r["unlocated"][0]["id"]=="calma-ii" and r["unlocated"][0]["distance_m"] is None
+    assert distance(p,p)==0
+    assert "#lat=" in atlas_link(Point(p["lon"],p["lat"]),3) and "predio" not in atlas_link(Point(p["lon"],p["lat"]),3).split("#")[1]
+    missing=neighborhood(p,None,evidence,None,None)
+    assert missing["rings"][0]["records"] is None and missing["rings"][0]["higher"] is None
+
+
+def test_atlas_layer_automatic_and_pdf_evidence(monkeypatch):
+    import asyncio,json
+    from app import site_feasibility as sf
+    from app.atlas_context import EVIDENCE
+    async def load(_):
+        return {"projects":[]},json.loads(EVIDENCE.read_text()),{"buildings":[]},"Test snapshot"
+    monkeypatch.setattr(sf,"load_atlas",load)
+    monkeypatch.setattr(sf,"atlas_background",lambda _:None)
+    ref=geographic(PILOT);parcel=ref.buffer(.0003)
+    r=asyncio.run(sf.atlas_precedents(None,parcel,ref,PILOT))
+    assert r["status"]=="available" and r["image"] and r["context_image"]
+    assert r["metrics"]["rings"][-1]["higher"]==3
+    assert len(r["metrics"]["reviewed"])==5
+    assert "Atlas Quito" in r["title"]
