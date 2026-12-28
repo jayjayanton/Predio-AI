@@ -264,3 +264,24 @@ def test_atlas_layer_automatic_and_pdf_evidence(monkeypatch):
     assert r["metrics"]["rings"][-1]["higher"]==3
     assert len(r["metrics"]["reviewed"])==5
     assert "Atlas Quito" in r["title"]
+    # Check the same report generator used for subsequent uploads.
+    result={"irm":{**PILOT,"general_max_status":"not_assigned"},"project":"Conjunto",
+            "generated_at":"2026-12-28","reference":{"longitude":ref.x,"latitude":ref.y},
+            "parcel":{"note":"Referencia","source":"https://example.org","geometry":None,"area_m2":None},
+            "capacity":{"total_m2":24000},"layers":[r],"recommendations":[],
+            "conclusion":"Estudio preliminar condicionado.","map":None}
+    r["metrics"]["candidates"]=[{"name":f"Registro {i:02d}","distance_m":i*10,"stage":"En construcción","asOf":"2026-01-01"} for i in range(25)]
+    with fitz.open(stream=report_pdf(result),filetype="pdf") as doc:
+        pages=[p.get_text() for p in doc]
+        for title in ("Comparación de alturas y obra","Comparación normativa y localización","Comparación comercial y fuentes","Registros cercanos por verificar","Resumen y decisión de composición"):
+            assert any(title in page for page in pages)
+        assert any("High Park Living" in page and "16" in page and "En construcción" in page for page in pages)
+        assert any("Predio 247315 (IRM)" in page and "N/A" in page for page in pages)
+        assert any("Registro 24" in page for page in pages)
+        assert any("Ventas acumuladas" in page for page in pages)
+        assert any("87 de 269" in page for page in pages)
+        for p in doc:
+            for b in p.get_text("blocks"):
+                # Validate all table/footer text remains within the physical page.
+                assert 0<=b[0]<=b[2]<=595 and 0<=b[1]<=b[3]<=842
+        assert any("bde.fin.ec" in link.get("uri","") for p in doc for link in p.get_links())

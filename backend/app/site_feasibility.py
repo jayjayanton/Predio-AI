@@ -1046,6 +1046,55 @@ def report_pdf(result):
         width=fitz.get_text_length(label,fontname="helv",fontsize=9)
         page.insert_link({"kind":fitz.LINK_URI,"from":fitz.Rect(38,y-10,min(557,38+width),y+3),"uri":u})
         y+=17
+    def table(headers,rows,widths,title,size=9.4):
+        """Draw width-measured rows, repeating headers on continuation pages."""
+        nonlocal y
+        assert len(headers)==len(widths) and sum(widths)<=519
+        leading=size+3
+        pad=6
+        def wrapped(value,width,font):
+            value=str(value if value is not None else "N/D").replace("≥",">=").replace("≤","<=").replace("–","-").replace("—","-")
+            lines=[]
+            for part in value.split("\n"):
+                line=""
+                for word in part.split():
+                    if fitz.get_text_length(word,fontname=font,fontsize=size)>width:
+                        if line:lines.append(line);line=""
+                        while fitz.get_text_length(word,fontname=font,fontsize=size)>width:
+                            cut=1
+                            while cut<len(word) and fitz.get_text_length(word[:cut+1],fontname=font,fontsize=size)<=width:cut+=1
+                            lines.append(word[:cut]);word=word[cut:]
+                    trial=(line+" "+word).strip()
+                    if line and fitz.get_text_length(trial,fontname=font,fontsize=size)>width:
+                        lines.append(line);line=word
+                    else:line=trial
+                lines.append(line)
+            return lines
+        def layout(values,header):
+            font="hebo" if header else "helv"
+            lines=[wrapped(v,w-2*pad,font) for v,w in zip(values,widths)]
+            return lines,max(len(x) for x in lines)*leading+2*pad
+        def draw(lines,height,header,idx):
+            nonlocal y
+            x=38
+            for w,cell in zip(widths,lines):
+                fill=(.07,.23,.22) if header else ((.94,.97,.95) if idx%2==0 else (1,1,1))
+                page.draw_rect(fitz.Rect(x,y,x+w,y+height),color=(.82,.88,.85),fill=fill,width=.45)
+                for n,line in enumerate(cell):
+                    page.insert_text((x+pad,y+pad+size+n*leading),line,fontsize=size,fontname="hebo" if header else "helv",color=(1,1,1) if header else (.10,.20,.18))
+                x+=w
+            y+=height
+        header_lines,hh=layout(headers,True)
+        if y+hh+25>785:new(title)
+        draw(header_lines,hh,True,0)
+        for idx,row in enumerate(rows):
+            if len(row)!=len(headers):raise ValueError("Invalid report table row")
+            lines,h=layout(row,False)
+            if y+h>785:
+                new(title);draw(header_lines,hh,True,0)
+            if y+h>785:raise ValueError("Report table row exceeds one page")
+            draw(lines,h,False,idx)
+        y+=12
     def image(data):
         nonlocal y
         if not data:return
@@ -1137,32 +1186,57 @@ def report_pdf(result):
                 text("Mapa ampliado. Los círculos son de 500 m y 2 km, medidos desde el punto de referencia. Los números corresponden al listado siguiente.",10)
                 image(l["context_image"])
                 text("Fuente: Atlas Quito · inventario y fuentes revisadas. Puntos no son linderos.",10)
+            projects=m["reviewed"]+m["unlocated"]
+            def name(p):
+                return (p.get("map_label","")+". " if p.get("map_label") else "")+p["name"]
+            def distance_label(p):
+                return f"{p['distance_m']/1000:.2f} km" if p["distance_m"] is not None else "Sin geoloc."
+            def val(v):
+                return f"{v:g}" if isinstance(v,(int,float)) else str(v) if v is not None and v!="" else "N/D"
             new("Comparación de alturas y obra")
-            text("El listado distingue alturas publicadas, evidencia de avance de obra, zona en el punto y datos no comprobados. No extrapolar una altura de torre a toda una fase ni tomar un anuncio como licencia.",10)
-            for p in m["reviewed"]+m["unlocated"]:
-                distance_text=f" — aprox. {p['distance_m']/1000:.2f} km" if p['distance_m'] is not None else " — sin ubicación verificada"
-                heading=(p.get("map_label","")+". " if p.get("map_label") else "")+p["name"]+distance_text
-                blocks=[f"Pisos reportados: {p['levels'] if p['levels'] is not None else 'no verificados'}. {p.get('level_note') or ''}",
-                        (p.get("status") or "Estado no verificado")+". "+(p.get("status_note") or ""),
-                        p.get("location_note") or "Precisión no verificada."]
-                if p.get("units"):blocks.append(f"Unidades reportadas: {p['units']}.")
-                if p.get("asking_from_usd"):blocks.append(f"Oferta desde USD {p['asking_from_usd']:,.0f}. {p.get('area_note') or ''}. No se infiere USD/m² al dividir rangos sin identificar unidad.")
-                if p.get("sales_sold") is not None and p.get("sales_total"):blocks.append(f"Ventas acumuladas: {p['sales_sold']} de {p['sales_total']} ({100*p['sales_sold']/p['sales_total']:.1f}%). No es tasa mensual; fecha de referencia en fuente.")
-                for z in p.get("zoning") or []:blocks.append(f"PUGS en el punto: {z.get('cod_uso_pr')}, {z.get('cod_edi_ba')}, {z.get('pisos_ba')} pisos básicos y máximo {z.get('pisos_gm')}; {z.get('tratamient')}. {p.get('zoning_note') or ''}")
-                needed=25+sum(14*max(1,len(textwrap.wrap(b,95)))+7 for b in blocks)+17*len(p["sources"])
-                if y+needed>780:new("Comparación de alturas y obra")
-                section(heading)
-                for b in blocks:text(b,10)
-                for src in p["sources"]:source_link(src["label"],src["url"])
+            text("Tabla 1. Pisos reportados y evidencia de construcción. La numeración corresponde a los mapas. N/D = dato no disponible o no verificado.",10)
+            table(["Proyecto","Dist. aprox.","Pisos","Evidencia y alcance de altura","Estado y evidencia de obra"],
+                [[name(p),distance_label(p),val(p.get("levels")),p.get("level_note") or "N/D",
+                  (p.get("status") or "N/D")+"\n"+(p.get("status_note") or "")] for p in projects],
+                [104,47,51,145,172],"Comparación de alturas y obra",size=9.1)
+            text("No se ha inspeccionado la obra. Un anuncio, un registro histórico o una propuesta no certifican pisos construidos, niveles sobre rasante ni licencias.",10)
+            new("Comparación normativa y localización")
+            text("Tabla 2. Edificabilidad del IRM y PUGS en los puntos de referencia de los proyectos. El punto no sustituye la consulta del polígono predial.",10)
+            max_irm=("N/A" if irm.get("general_max_status")=="not_assigned" else val(irm.get("general_max_floors")))
+            zone_rows=[[f"Predio {irm['predio']} (IRM)",irm.get("land_use") or "N/D",val(irm.get("floors")),max_irm,"IRM aportado; verificar vigencia y condiciones."]]
+            for p in projects:
+                zs=p.get("zoning") or [{}]
+                for z in zs:
+                    ztext=" / ".join(str(z[k]) for k in ("cod_uso_pr","cod_edi_ba","tratamient") if z.get(k)) or "N/D"
+                    zone_rows.append([name(p),ztext,val(z.get("pisos_ba")),val(z.get("pisos_gm")),p.get("location_note") or "Precisión no verificada."])
+            table(["Proyecto","Uso / código / tratamiento","Pisos básicos","Máx. general","Precisión y localización"],zone_rows,
+                [116,115,53,65,170],"Comparación normativa y localización",size=9.2)
+            notes=list(dict.fromkeys(p.get("zoning_note") for p in projects if p.get("zoning_note")))
+            for note in notes:text(note,10)
             source_link("PUGS municipal · capa Uso de suelo y edificabilidad",m.get("zoning_source"))
+            new("Comparación comercial y fuentes")
+            text("Tabla 3. Referentes de oferta y ventas acumuladas. N/D indica ausencia de dato comparable.",10)
+            market=[]
+            for p in projects:
+                sales=f"{p['sales_sold']} de {p['sales_total']} ({100*p['sales_sold']/p['sales_total']:.1f}%)" if p.get("sales_sold") is not None and p.get("sales_total") else "N/D"
+                market.append([name(p),p.get("kind") or "N/D",val(p.get("units")),f"USD {p['asking_from_usd']:,.0f}" if p.get("asking_from_usd") else "N/D",p.get("area_note") or "N/D",sales])
+            table(["Proyecto","Tipología","Unid.","Oferta desde","Área anunciada","Ventas acumuladas"],market,[117,75,37,75,137,78],"Comparación comercial y fuentes",size=8.9)
+            text("No se calcula USD/m² con precios iniciales y áreas no emparejadas. Ventas acumuladas no equivalen a absorción mensual; consultar la fecha de la fuente.",10)
+            section("Fuentes de evidencia por proyecto")
+            for p in projects:
+                for src in p.get("sources",[]):
+                    source_link(f"{p.get('map_label') or p['name']} · {src['label']}",src["url"])
             if m["candidates"]:
                 new("Registros cercanos por verificar")
-                text("Lista de hasta 25 registros de Atlas (incluye fases repetidas y referentes ya revisados). No se interpreta como proyectos únicos ni como construcción comprobada.",10)
-                for p in m["candidates"]:
-                    text(f"{p.get('name') or 'Sin nombre'} | {p['distance_m']/1000:.2f} km | {p.get('stage') or 'Sin dato'} | {p.get('asOf') or 'Sin fecha'}",10)
+                text("Tabla 4. Hasta 25 registros de Atlas (incluye fases repetidas y referentes ya revisados). No representan edificios únicos ni construcción comprobada.",10)
+                table(["Proyecto / registro","Distancia aprox.","Estado registrado","Fecha del registro"],
+                    [[p.get('name') or 'Sin nombre',distance_label(p),p.get('stage') or 'Sin dato',p.get('asOf') or 'Sin fecha'] for p in m["candidates"]],
+                    [237,73,118,91],"Registros cercanos por verificar",size=9)
                 source_link("Abrir Atlas Quito para registros y fuentes",m["atlas_url"])
-            new("Decisión preliminar de composición")
-            if m["basic_floors"]:
+            new("Resumen y decisión de composición")
+            if m.get("basic_floors") is not None:
+                count=sum(p.get("levels") is not None and p["levels"]>m["basic_floors"] for p in m["reviewed"])
+                text(f"Referentes cercanos: {len(m['reviewed'])} revisados; {count} declaran más pisos que el IRM. No son una prueba de que el predio tenga los mismos derechos.",11,True)
                 text(f"IRM: {m['basic_floors']:g} pisos básicos. El número de niveles reportados por otro proyecto no modifica este dato.",11,True)
             if irm.get("general_max_status")=="not_assigned":text("Edificabilidad general máxima: N/A. No se ha identificado un derecho asignado para una torre de mayor altura.",11,True)
             elif irm.get("general_max_status")=="assigned":text(f"Máximo general consignado en IRM: {irm.get('general_max_floors')} pisos; verificar condiciones aplicables.",10)
