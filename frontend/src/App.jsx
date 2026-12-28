@@ -20,6 +20,7 @@ import ProductOverview from './components/ProductOverview.jsx';
 import { OBRA_METRICA_URL } from './productLinks.js';
 import SelectionPage from './components/SelectionPage.jsx';
 import AnalyticsRoadmap from './components/AnalyticsRoadmap.jsx';
+import SiteFeasibility from './components/SiteFeasibility.jsx';
 import { SELECTION_KEY, SELECTION_LIMIT, parseSelection, selectionRecord, mergeSelection } from './selection.js';
 import { workspaceForPage, requiresIrm, documentValidationError, isProjectPackage, inspectionTimeoutMs, createInspectionForm } from './documentWorkflow.js';
 import { hasPartialExtraction, dwgConversionNotice } from './drawingExtraction.js';
@@ -27,7 +28,7 @@ import { createExampleDrawing } from './exampleDrawing.js';
 import { CADASTRE_SEARCH, createExplorerQueryClient, explorerOrdering, fetchExplorerJson, mergeExplorerFeatures } from './explorerQuery.js';
 import './styles/planning-studio.css';
 
-const ROUTES = { inicio: 'home', explorar: 'explore', predio: 'property', planos: 'blueprints', seleccion: 'selection', analitica: 'analytics' };
+const ROUTES = { inicio: 'home', explorar: 'explore', predio: 'property', planos: 'blueprints', seleccion: 'selection', analitica: 'analytics', territorio: 'territory' };
 const pageFromHash = () => ROUTES[window.location.hash.slice(1)] || 'home';
 const routeForPage = page => Object.keys(ROUTES).find(key => ROUTES[key] === page) || 'inicio';
 const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -143,7 +144,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const titles = { home: 'Predios y ampliaciones en Quito', explore: 'Explorar predios de Quito', property: 'Mi predio en Quito', blueprints: 'Planos y huella', selection: 'Mi selección', analytics: 'Próxima etapa: analítica' };
+    const titles = { home: 'Predios y ampliaciones en Quito', explore: 'Explorar predios de Quito', property: 'Mi predio en Quito', blueprints: 'Planos y huella', selection: 'Mi selección', analytics: 'Próxima etapa: analítica', territory: 'Análisis territorial y prefactibilidad' };
     document.title = `PredioAI | ${titles[page]}`;
     window.scrollTo({top: 0, behavior: 'auto'});
     document.getElementById('main-content')?.focus({preventScroll: true});
@@ -1187,14 +1188,15 @@ export default function App() {
           <span><strong>Predio<span>AI</span></strong></span>
         </button>
         <nav className="primary-nav" aria-label="Navegación principal">
-          {[['home','Inicio'],['property','Mi predio'],['explore','Explorar mapa'],['blueprints','Planos y huella'],['selection','Selección']].map(([key,label]) => <button key={key} type="button" className={page === key ? 'active' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}{key === 'selection' && <span className="nav-count">{savedParcels.length}</span>}</button>)}
+          {[['home','Inicio'],['property','Mi predio'],['explore','Explorar mapa'],['territory','Análisis territorial'],['blueprints','Planos y huella'],['selection','Selección']].map(([key,label]) => <button key={key} type="button" className={page === key ? 'active' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}{key === 'selection' && <span className="nav-count">{savedParcels.length}</span>}</button>)}
         </nav>
         <div className="header-context"><span className="header-location">Quito, Ecuador</span><button type="button" className="header-open-app" onClick={() => navigate('property')}>Abrir aplicación</button></div>
       </header>
 
       <main id="main-content" className="workspace-main" tabIndex={-1}>
-      {page === 'home' && <ProductOverview onExplore={() => navigate('explore')} onConsult={() => navigate('property')} onBlueprints={() => navigate('blueprints')} onAnalytics={() => navigate('analytics')} />}
+      {page === 'home' && <ProductOverview onExplore={() => navigate('explore')} onConsult={() => navigate('property')} onBlueprints={() => navigate('blueprints')} onAnalytics={() => navigate('analytics')} onTerritory={() => navigate('territory')} />}
       {page === 'selection' && <SelectionPage records={savedParcels} onExplore={() => navigate('explore')} onOpen={openExplorePredio} onRemove={id => { setSavedParcels(current => current.filter(p => p.n_predio !== id)); setSelectionNotice(`Predio ${id} retirado de la selección.`); }} onImport={importParcels} onIrmReview={setIrmReviewStatus} onEnrich={enrichImportedPredios} loading={loading} error={error} storageAvailable={storageAvailable} />}
+      {page === 'territory' && <SiteFeasibility api={API} initialFile={developerIrm || irmPdf} />}
       {page === 'analytics' && <AnalyticsRoadmap onExplore={() => navigate('explore')} onSelection={() => navigate('selection')} />}
       {isWorkspace && <>
       {loading && <div className="lookup-progress" role="status">{slowLookup ? 'El servicio está iniciándose o consultando fuentes municipales. La ficha aparecerá al terminar.' : 'Consultando la ficha del predio…'}</div>}
@@ -1205,6 +1207,7 @@ export default function App() {
       {page === 'property' && <div className="workspace-mode-switch" role="group" aria-label="Tipo de revisión">
         <span>Revisar</span>
         <button type="button" aria-pressed={audience === 'developer'} className={audience === 'developer' ? 'active' : ''} onClick={() => { setAudience('developer'); setStep('property'); }}>Información urbanística</button>
+        <button type="button" onClick={() => navigate('territory')}>Análisis territorial →</button>
         <button type="button" onClick={() => navigate('blueprints')}>Estudiar una huella o ampliación →</button>
       </div>}
       {page === 'blueprints' && <section className="blueprint-intro" aria-labelledby="footprint-study-title">

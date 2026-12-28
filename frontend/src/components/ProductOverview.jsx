@@ -90,7 +90,7 @@ function ParcelExample() {
   </figure>;
 }
 
-export default function ProductOverview({onExplore, onConsult, onBlueprints, onAnalytics}) {
+export default function ProductOverview({onExplore, onConsult, onBlueprints, onAnalytics, onTerritory}) {
   return <section className="product-overview" aria-label="Análisis predial en el Distrito Metropolitano de Quito">
     <section className="po-hero" aria-labelledby="po-hero-title">
       <div className="po-hero-copy">
@@ -98,6 +98,7 @@ export default function ProductOverview({onExplore, onConsult, onBlueprints, onA
         <h1 id="po-hero-title">Conoce tu predio.<br/><em>Imagina lo que sigue.</em></h1>
         <p className="po-hero-description">Entiende tu casa o terreno antes de dar el siguiente paso. Consulta con tu número de predio o clave catastral, explora sus límites y evalúa una ampliación. Puedes empezar aunque no tengas planos.</p>
         <div className="po-hero-actions">
+          <button type="button" className="po-button po-button-secondary" onClick={onTerritory}>Análisis territorial →</button>
           <button type="button" className="po-button po-button-primary" onClick={onConsult}>Consultar mi predio</button>
           <button type="button" className="po-button po-button-secondary" onClick={onExplore}><Icon name="map"/>Explorar el mapa</button>
         </div>

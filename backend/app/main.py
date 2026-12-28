@@ -609,3 +609,36 @@ async def screen_pugs(request: PugsScreenRequest):
     return {"results": await asyncio.gather(*(inspect(p) for p in unique)),
             "screened": len(unique), "scope": "supplied_predios_only",
             "regulatory_approval": False}
+
+# IRM-only territorial preliminary study; uploads processed in memory.
+from fastapi import Form
+from .site_feasibility import analyze as analyze_site, parse_irm as parse_site_irm, PILOT as SITE_PILOT
+from copy import deepcopy
+from threading import BoundedSemaphore
+_SITE_SLOT = BoundedSemaphore(1)
+
+@app.post("/api/site-feasibility")
+async def site_feasibility(file: UploadFile = File(...), project: str = Form("apartments")):
+    if not _SITE_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Hay otro estudio territorial en proceso. Intenta de nuevo en un momento.")
+    try:
+        content = await file.read(MAX_UPLOAD + 1)
+        irm = await run_in_threadpool(parse_site_irm, content)
+        return await analyze_site(irm, project)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (RuntimeError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail="No se pudo interpretar el IRM.") from exc
+    finally:
+        _SITE_SLOT.release()
+
+@app.get("/api/site-feasibility/example")
+async def site_feasibility_example(project: str = "apartments"):
+    if not _SITE_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Hay otro estudio territorial en proceso. Intenta de nuevo en un momento.")
+    try:
+        return await analyze_site(deepcopy(SITE_PILOT), project)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        _SITE_SLOT.release()

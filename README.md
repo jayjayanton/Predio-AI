@@ -348,3 +348,8 @@ Additional constraints:
 - Source dates differ from consultation dates. Check municipal-data and basemap reuse terms before commercial use.
 
 **PredioAI · Vivienda, planos y proyectos · Quito, Ecuador · Product pilot**
+
+### Análisis territorial (prefactibilidad)
+Estudia un terreno con un IRM sin planos, visualiza pendiente, geología,
+amenazas y accesos, y descarga un informe territorial con mapas y recomendaciones.
+Consulta [la metodología y sus límites](docs/SITE_FEASIBILITY.md).

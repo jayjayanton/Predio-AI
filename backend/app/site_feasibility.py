@@ -1,0 +1,561 @@
+"""Parcel-scale preliminary geographic screening. Evidence, not certification."""
+from __future__ import annotations
+
+import asyncio
+import base64
+from collections import OrderedDict
+from datetime import datetime, timezone
+import io
+import math
+import re
+import textwrap
+
+import fitz
+import httpx
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from pyproj import Geod
+from shapely.geometry import Point, box, shape
+from shapely.ops import transform, unary_union
+from shapely import make_valid
+from shapely.errors import GEOSException
+from .location_analysis import transform_coordinates, SIRES_BOUNDS
+from .spatial_geometry import valid_polygon, project_polygon, PROJECTION, transfer_limit
+
+BASE = "https://geoquito.quito.gob.ec/server/rest/services/"
+CADASTRE = BASE + "Hosted/predios_2026_feb/FeatureServer/5"
+PUGS = BASE + "web_reference_dmot/plan_de_uso_y_gestion_del_suelo_2024/MapServer/"
+IIGE = "https://capas.geoenergia.gob.ec/arcgis/rest/services/GEOLOGIA_100k_v/MapServer/"
+IIGE_GENERAL = "https://capas.geoenergia.gob.ec/arcgis/rest/services/Geologia_General/MapServer/0"
+DEM_SOURCE = "https://copernicus-dem-30m.s3.amazonaws.com/"
+DEM_INFO = "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"
+PROJECT_TYPES = {"apartments": "Conjunto de departamentos", "housing": "Vivienda residencial", "subdivision": "Urbanización / subdivisión", "commercial": "Proyecto comercial"}
+HAZARD_COLORS = {"muy alto":"#ab4b40","alto":"#d98648","moderado":"#e2bb5e","medio":"#e2bb5e","bajo":"#77a879","muy bajo":"#428567"}
+PALETTE = ["#849c79", "#d5bd78", "#c78b69", "#a27694", "#769eae", "#ab9bcb", "#e0a685"]
+SLOPE_COLORS = ["#468364", "#a3bb75", "#e8cd79", "#d69155", "#a84b42"]
+SLOPE_LABELS = ["0–5%", "5–15%", "15–30%", "30–45%", "≥45%"]
+PILOT = {
+    "predio": "247315", "sector": "CARMEN BAJO", "parish": "LLANO CHICO",
+    "date": "2026/08/04", "area": 10000.0, "graphic_area": 10092.7,
+    "cos_pb": 80.0, "cos_total": 240.0, "floors": 3, "height": 12,
+    "land_use": "(RUM-2) Residencial Urbano de Media Densidad tipo 2",
+    "regularized": "NO", "rights": "SI", "services": "SI",
+    "point": {"x": 504667.74, "y": 9986343.50},
+    "flags": [
+        "Afectaciones especiales Sierra Hermosa y Carmen Bajo: el IRM exige informe de gestión de riesgos previo al licenciamiento.",
+        "El IRM requiere replanteo vial para definir afectación.",
+        "El IRM requiere regularizar excedentes o diferencias de superficie antes de habilitación o edificación.",
+        "Predio en derechos y acciones: verificar titularidad y autorizaciones.",
+    ],
+}
+LIMIT = 15 * 1024 * 1024
+
+
+def parse_number(value):
+    s = value.strip().split()[0]
+    if "," in s and "." in s:
+        s = s.replace(",", "") if s.rfind(".") > s.rfind(",") else s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        s = s.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3})+", s) else s.replace(",", ".")
+    try:
+        v = float(s)
+        return v if math.isfinite(v) and v >= 0 else None
+    except (ValueError, IndexError):
+        return None
+
+
+def _rows(page):
+    lines = []
+    for block in page.get_text("dict", flags=fitz.TEXTFLAGS_TEXT).get("blocks", []):
+        for line in block.get("lines", []):
+            value = "".join(s["text"] for s in line["spans"]).strip()
+            if value:
+                lines.append((*line["bbox"], value))
+    return lines
+
+
+def parse_irm(content: bytes) -> dict:
+    """Extract only whitelisted fields; never return owner names, IDs or raw PDF."""
+    if not content.startswith(b"%PDF-") or len(content) > LIMIT:
+        raise ValueError("Selecciona un IRM PDF válido de hasta 15 MB.")
+    with fitz.open(stream=content, filetype="pdf") as doc:
+        if not 1 <= len(doc) <= 20:
+            raise ValueError("El IRM debe tener entre 1 y 20 páginas.")
+        all_text = "\n".join(p.get_text()[:25000] for p in doc)
+        if not re.search(r"INFORME\s+DE\s+REGULACI[ÓO]N\s+METROPOLITANA", all_text, re.I):
+            raise ValueError("No se reconoció un IRM de Quito. Verifica que el PDF tenga texto seleccionable.")
+        rows = [_rows(p) for p in doc]
+        def val(label, *, pages=None, before_previous=False):
+            values = []
+            for i, lines in enumerate(rows):
+                if pages is not None and i not in pages:
+                    continue
+                prior = min([r[1] for r in lines if "ORDENANZA ANTERIOR" in r[4].upper()] or [float("inf")])
+                for x0,y0,x1,y1,t in lines:
+                    if not re.fullmatch(label, t.strip(), re.I) or (before_previous and y0 >= prior):
+                        continue
+                    right = sorted((r for r in lines if r[0] >= x1-1 and abs((r[1]+r[3]-y0-y1)/2) < 3.6), key=lambda r:r[0])
+                    if right and right[0][4].strip().upper() not in {"N/A", "-", ""}:
+                        values.append(right[0][4][:180])
+            vals = list(dict.fromkeys(values))
+            return vals[0] if len(vals) == 1 else None
+        pid = val(r"N[uú]mero de predio\s*:", pages=[0])
+        if not pid or not re.fullmatch(r"\d{1,15}", pid):
+            raise ValueError("No se detectó un número de predio inequívoco. Revisa el PDF.")
+        xy = val(r"Coordenadas SIRES\s*[-–]?\s*DMQ\s*:", pages=[0])
+        m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)\s*", xy or "")
+        point = {"x": float(m[1]), "y": float(m[2])} if m else None
+        def numeric(label, **kwargs):
+            v = val(label, **kwargs)
+            return parse_number(v) if v else None
+        flags = []
+        # Do not infer absence when text is missing; generic notes are excluded.
+        review_text = "\n".join(doc[i].get_text()[:25000] for i in range(min(2,len(doc))))
+        if re.search(r"Lote obligado a obtener[\s\S]{0,400}gesti[óo]n de riesgos", review_text, re.I):
+            flags.append("El IRM exige informe de la entidad responsable de gestión de riesgos antes del licenciamiento.")
+        if re.search(r"REPLANTEO\s+VIAL", review_text, re.I):
+            flags.append("El IRM requiere replanteo vial para definir afectación.")
+        regular = val(r"[ÁA]rea regularizada\s*:", pages=[0])
+        rights = val(r"En derechos y acciones\s*:", pages=[0])
+        if (regular or "").upper() == "NO" or re.search(r"regularizaci[óo]n de excedentes", review_text, re.I):
+            flags.append("Revisar y regularizar diferencias de superficie antes de habilitación o edificación.")
+        if (rights or "").upper() in {"SI", "SÍ"}:
+            flags.append("Predio en derechos y acciones: verificar titularidad y autorizaciones.")
+        date = re.search(r"FECHA DE CONSULTA\s*(\d{4}[/\-]\d{2}[/\-]\d{2})", all_text)
+        return {
+            "predio": pid, "point": point, "date": date[1] if date else None,
+            "sector": val(r"Barrio/Sector\s*:", pages=[0]), "parish": val(r"Parroquia\s*:", pages=[0]),
+            "area": numeric(r"[ÁA]rea seg[uú]n escritura\s*:", pages=[0]),
+            "graphic_area": numeric(r"[ÁA]rea gr[aá]fica\s*\(Sistema catastral\)\s*:", pages=[0]),
+            "cos_pb": numeric(r"COS PB\s*:", before_previous=True),
+            "cos_total": numeric(r"COS total\s*:", before_previous=True),
+            "floors": numeric(r"N[uú]mero de pisos\s*:", before_previous=True),
+            "height": numeric(r"Altura de pisos\s*:", before_previous=True),
+            "land_use": val(r"Uso suelo espec[ií]fico\s*:", pages=[0]),
+            "regularized": regular, "rights": rights,
+            "services": val(r"Factibilidad de servicios\s*:?", before_previous=True),
+            "flags": flags,
+        }
+
+
+def geographic(irm):
+    p = irm.get("point")
+    if p:
+        try:
+            g = transform_coordinates(p["x"], p["y"], "ESRI:103985")["geographic"]
+            return Point(g["longitude"], g["latitude"])
+        except ValueError:
+            pass
+    return None
+
+
+async def query(client, url, params):
+    # Bounded response; failure and transfer limits are never reported as no hazard.
+    async with client.stream("GET", url + "/query", params=params, timeout=18) as response:
+        response.raise_for_status()
+        chunks = bytearray()
+        async for data in response.aiter_bytes():
+            chunks.extend(data)
+            if len(chunks) > 6_000_000:
+                raise ValueError("Respuesta geográfica demasiado extensa")
+    import json
+    payload = json.loads(chunks)
+    if payload.get("error") or payload.get("type") != "FeatureCollection" or not isinstance(payload.get("features"), list) or transfer_limit(payload) is True:
+        raise ValueError("Respuesta incompleta o no válida")
+    if len(payload["features"]) >= params.get("resultRecordCount", 150):
+        raise ValueError("Límite de registros")
+    return payload["features"]
+
+
+async def retrieve_parcel(client, irm, ref):
+    try:
+        features = await query(client, CADASTRE, {"where": "predio = " + str(int(irm["predio"])), "f": "geojson", "outFields": "predio", "returnGeometry": "true", "outSR": 4326, "resultRecordCount": 5})
+        if len(features) != 1 or str(features[0]["properties"]["predio"]) != str(int(irm["predio"])):
+            raise ValueError("Predio no unívoco")
+        polygon = valid_polygon(features[0]["geometry"])
+        if ref is not None and project_polygon(polygon).distance(transform(PROJECTION.transform, ref)) > 50:
+            raise ValueError("El punto IRM no coincide con la geometría catastral")
+        if project_polygon(polygon).area > 2_000_000:
+            raise ValueError("Predio demasiado extenso para el análisis acotado")
+        return polygon, "Geometría catastral 2026, referencia preliminar; no es levantamiento topográfico."
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return None, "No se obtuvo una geometría única y concordante. Solo contexto del punto documental, si está disponible."
+
+
+def bbox_for(geom, meters=350):
+    # At Quito, 0.00001 degree ≈ 1.1 m; buffer slightly larger than requested.
+    west, south, east, north = geom.bounds
+    delta = meters / 110000
+    return (west-delta, south-delta, east+delta, north+delta)
+
+
+def png(img):
+    b = io.BytesIO()
+    img.save(b, format="PNG", optimize=True)
+    return base64.b64encode(b.getvalue()).decode("ascii")
+
+
+def font(size):
+    try:
+        return ImageFont.truetype("DejaVuSans.ttf", size)
+    except OSError:
+        return ImageFont.load_default(size=size)
+
+
+def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title=""):
+    """Original north-up data map. Only supplied source geometry/pixels are drawn."""
+    width, height = 800, 600
+    w,s,e,n = bounds
+    # Square metric viewport to preserve geography near equator.
+    span = max(e-w,n-s)
+    center_x, center_y = (w+e)/2, (n+s)/2
+    w,e,s,n = center_x-span/2,center_x+span/2,center_y-span/2,center_y+span/2
+    x0,y0,side=24,47,490
+    def xy(x,y):
+        return (x0+(x-w)/(e-w)*side, y0+(n-y)/(n-s)*side)
+    im = Image.new("RGB",(width,height),"#f5f7f5")
+    d = ImageDraw.Draw(im)
+    d.text((24,13),title[:80],font=font(20),fill="#183d37")
+    d.rectangle((x0,y0,x0+side,y0+side),fill="#e6eae5",outline="#a4b4a9")
+    if raster:
+        arr,rb = raster
+        ix,iy=xy(rb[0],rb[3]); jx,jy=xy(rb[2],rb[1])
+        im.paste(Image.fromarray(arr).resize((max(1,int(jx-ix)),max(1,int(jy-iy))),Image.Resampling.NEAREST), (int(ix),int(iy)))
+        d=ImageDraw.Draw(im)
+    clip=box(w,s,e,n)
+    def draw_geom(g,color,outline=False):
+        g=g.intersection(clip)
+        if g.is_empty: return
+        if g.geom_type == "Polygon":
+            coords=[xy(*p[:2]) for p in g.exterior.coords]
+            if not outline:
+                mask=Image.new("L",im.size); md=ImageDraw.Draw(mask);md.polygon(coords,fill=180)
+                for ring in g.interiors: md.polygon([xy(*p[:2]) for p in ring.coords],fill=0)
+                im.paste(color,(0,0,width,height),mask)
+            else:
+                d.line(coords,fill="#fff",width=6);d.line(coords,fill=color,width=3)
+                for ring in g.interiors: d.line([xy(*p[:2]) for p in ring.coords],fill=color,width=3)
+        elif g.geom_type in ("LineString","LinearRing"):
+            d.line([xy(*p[:2]) for p in g.coords],fill=color,width=3)
+        elif hasattr(g,"geoms"):
+            for part in g.geoms: draw_geom(part,color,outline)
+    for g,c in overlays: draw_geom(g,c)
+    if parcel is not None: draw_geom(parcel,"#143b4b",True)
+    if ref is not None:
+        px,py=xy(ref.x,ref.y)
+        if x0<=px<=x0+side and y0<=py<=y0+side: d.ellipse((px-5,py-5,px+5,py+5),fill="#173c4b",outline="white",width=2)
+    d.rectangle((x0,y0,x0+side,y0+side),outline="#586b62")
+    d.polygon([(x0+side-28,y0+8),(x0+side-38,y0+31),(x0+side-28,y0+25),(x0+side-18,y0+31)],fill="#183d37")
+    d.text((x0+side-33,y0+33),"N",font=font(14),fill="#183d37")
+    meters=Geod(ellps="WGS84").inv(w,center_y,e,center_y)[2]
+    bar=100 if meters>=400 else 50
+    bl=side*bar/meters
+    d.line((x0,y0+side+20,x0+bl,y0+side+20),width=4,fill="#183d37")
+    d.text((x0,y0+side+25),f"{bar} m · WGS84",font=font(13),fill="#183d37")
+    d.text((540,49),"LEYENDA",font=font(14),fill="#183d37")
+    entries=list(legend)+([("Límite catastral","#143b4b")] if parcel is not None else [])+([("Punto del IRM","#173c4b")] if ref is not None else [])
+    yy=80
+    for lbl,c in entries[:12]:
+        d.rectangle((540,yy,555,yy+15),fill=c)
+        for line in textwrap.wrap(str(lbl),31)[:3]:
+            d.text((565,yy),line,font=font(14),fill="#243b34");yy+=17
+        yy+=12
+        if yy>548: break
+    d.text((540,560),"Mapa referencial",font=font(12),fill="#536c61")
+    return png(im)
+
+
+class CogReader(io.RawIOBase):
+    """Small bounded HTTP range cache for public COGs. Never downloads full tiles."""
+    BLOCK=512*1024
+    def __init__(self,url,client):
+        self.client=client;self.url=url;self.pos=0;self.cache=OrderedDict()
+        r=client.get(url,headers={"Range":"bytes=0-0"})
+        if r.status_code!=206: raise OSError("COG sin acceso por rango")
+        self.size=int(r.headers["Content-Range"].split("/")[-1])
+        if not 0<self.size<150_000_000: raise OSError("COG fuera de rango")
+        self.blocks=0
+    def readable(self): return True
+    def seekable(self): return True
+    def tell(self): return self.pos
+    def seek(self,offset,whence=0):
+        self.pos=(0 if whence==0 else self.pos if whence==1 else self.size)+offset
+        if self.pos<0: raise OSError("Negative seek")
+        return self.pos
+    def read(self,n=-1):
+        if n<0: n=self.size-self.pos
+        n=min(n,max(0,self.size-self.pos))
+        if n>8_000_000: raise OSError("Lectura COG demasiado grande")
+        output=bytearray()
+        while n>0:
+            block=self.pos//self.BLOCK
+            if block not in self.cache:
+                self.blocks+=1
+                if self.blocks>20: raise OSError("Límite de rangos COG")
+                start=block*self.BLOCK;end=min(self.size-1,start+self.BLOCK-1)
+                r=self.client.get(self.url,headers={"Range":f"bytes={start}-{end}"})
+                if r.status_code!=206 or len(r.content)!=end-start+1: raise OSError("Rango COG inválido")
+                self.cache[block]=r.content
+                if len(self.cache)>10: self.cache.popitem(last=False)
+            data=self.cache[block]; off=self.pos%self.BLOCK
+            take=min(n,len(data)-off)
+            output.extend(data[off:off+take]);self.pos+=take;n-=take
+        return bytes(output)
+
+
+def terrain(bounds,parcel,ref):
+    import rasterio
+    from rasterio.windows import from_bounds, Window
+    from rasterio.features import geometry_mask
+    from shapely.geometry import mapping
+    w,s,e,n=bounds
+    lat,lon=math.floor(s),math.floor(w)
+    if math.floor(n)!=lat or math.floor(e)!=lon:
+        raise ValueError("El área cruza el límite de una tesela DEM; no se calculó pendiente parcial.")
+    tile=f"Copernicus_DSM_COG_10_{'N' if lat>=0 else 'S'}{abs(lat):02}_00_{'E' if lon>=0 else 'W'}{abs(lon):03}_00_DEM"
+    url=DEM_SOURCE+tile+"/"+tile+".tif"
+    with httpx.Client(timeout=10,follow_redirects=False) as client:
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
+            with rasterio.open(url,opener=lambda path,mode="rb": CogReader(url,client)) as ds:
+                win=from_bounds(w,s,e,n,ds.transform).round_offsets().round_lengths()
+                # Extend by one cell to avoid edge-gradient artefacts.
+                win=Window(win.col_off-1,win.row_off-1,win.width+2,win.height+2).intersection(Window(0,0,ds.width,ds.height))
+                if win.width*win.height>30000: raise ValueError("Área DEM demasiado grande")
+                z=ds.read(1,window=win,masked=True).astype(float).filled(np.nan)
+                aff=ds.window_transform(win)
+                rb=rasterio.windows.bounds(win,ds.transform)
+    geod=Geod(ellps="WGS84")
+    cy=(s+n)/2;cx=(w+e)/2
+    dx=geod.inv(cx,cy,cx+abs(aff.a),cy)[2];dy=geod.inv(cx,cy,cx,cy+abs(aff.e))[2]
+    gy,gx=np.gradient(z,dy,dx);sl=np.hypot(gx,gy)*100
+    valid=np.isfinite(sl)&np.isfinite(z)
+    # Center-cell sampling: no false subpixel precision. No parcel figures for point-only.
+    mask=~geometry_mask([mapping(parcel)],out_shape=z.shape,transform=aff,invert=False) if parcel is not None else np.zeros(z.shape,dtype=bool)
+    sel=valid&mask
+    values=sl[sel]; elev=z[sel]
+    classes=np.digitize(np.nan_to_num(sl,nan=-1),[5,15,30,45])
+    colors=np.array([tuple(bytes.fromhex(c[1:])) for c in SLOPE_COLORS],dtype=np.uint8)
+    rgb=colors[classes];rgb[~valid]=(220,223,221)
+    legend=list(zip(SLOPE_LABELS,SLOPE_COLORS))
+    im=chart(rb,parcel,ref,raster=(rgb,rb),legend=legend,title="Pendiente del modelo de superficie (%)")
+    if values.size<3 or values.size/max(1,mask.sum()) < 0.75:
+        summary="Mapa de contexto disponible; cobertura de celdas insuficiente dentro del predio o sin límite catastral. Sin estadísticas prediales."
+        metrics={}
+    else:
+        metrics={"cells":int(values.size),"coverage_percent":round(float(100*values.size/max(1,mask.sum())),1),
+                 "elevation_min_m":round(float(elev.min()),1),"elevation_max_m":round(float(elev.max()),1),
+                 "slope_median_pct":round(float(np.median(values)),1),"slope_max_pct":round(float(values.max()),1),
+                 "slope_gt30_cell_pct":round(float(np.mean(values>=30)*100),1),
+                 "classes":[{"label":l,"percent":round(float(np.mean(classes[sel]==i)*100),1)} for i,l in enumerate(SLOPE_LABELS)]}
+        summary=f"Mediana de pendiente: {metrics['slope_median_pct']}%; elevación {metrics['elevation_min_m']}–{metrics['elevation_max_m']} m. {metrics['cells']} celdas de ~30 m."
+    return {"key":"slope","title":"Topografía y pendiente","status":"available","summary":summary,"metrics":metrics,"image":im,
+            "source":DEM_INFO,"detail":"Copernicus GLO-30 DSM (~30 m); representa superficie, incluso vegetación y edificaciones. Clases indicativas, no límites normativos. Muestreo por centro de celda; no es un levantamiento ni determina área edificable."}
+
+
+LAYERS = [
+    ("geology","Formación geológica cartografiada",IIGE_GENERAL,"ENT_GEOL,LIT,LITOLOGIA,COD_OK","ENT_GEOL","polygon"),
+    ("geology_detail","Unidad geológica 1:100.000",IIGE+"8","nug,lit,cod,epa","nug","polygon"),
+    ("deposits","Depósitos superficiales",IIGE+"4","tds,tds_ind,epa","tds","polygon"),
+    ("faults","Fallas geológicas",IIGE+"1","nam,tfll","tfll","line"),
+    ("landslide","Susceptibilidad a movimientos en masa",PUGS+"18","nvl_dazmm,descripcio","nvl_dazmm","polygon"),
+    ("flood","Susceptibilidad a inundaciones",PUGS+"19","nvl_dazin,descripcio","nvl_dazin","polygon"),
+    ("subsidence","Susceptibilidad a subsidencia",PUGS+"20","susc_rel,descripcio","susc_rel","polygon"),
+    ("volcanic","Amenaza de flujos volcánicos",PUGS+"22","nvl_dazvo,nam","nvl_dazvo","polygon"),
+    ("ashfall","Amenaza de caída de ceniza",PUGS+"23","nvl_az,nam","nvl_az","polygon"),
+    ("water","Red hídrica",PUGS+"11","nam,descripcio","nam","line"),
+    ("ravine","Quebrada viva",PUGS+"14","descripcio","descripcio","polygon"),
+    ("road_main","Vías principales existentes",PUGS+"68","nam,catg_via","nam","line"),
+    ("road_local","Vías locales",PUGS+"71","nam,catg_via","nam","line"),
+    ("road_projected","Vías principales proyectadas",PUGS+"69","nam,catg_via","nam","line"),
+    ("road_approved","Trazado vial aprobado",PUGS+"70","nam,catg_via","nam","line"),
+]
+
+
+def unavailable(key,title,source,detail="No fue posible obtener evidencia válida en esta consulta."):
+    return {"key":key,"title":title,"source":source,"status":"unavailable","summary":detail,"detail":"No equivale a ausencia de riesgo, restricción o recurso."}
+
+
+async def layer_result(client, layer, bounds, parcel, ref, sem):
+    key,title,url,fields,label,kind=layer
+    try:
+        async with sem:
+            features=await query(client,url,{"where":"1=1","geometry":",".join(map(str,bounds)),"geometryType":"esriGeometryEnvelope","inSR":4326,"outSR":4326,
+                "spatialRel":"esriSpatialRelIntersects","outFields":fields,"returnGeometry":"true","f":"geojson","resultRecordCount":150})
+        target=project_polygon(parcel) if parcel is not None else transform(PROJECTION.transform,ref)
+        categories={}; overlays=[]; hits=[]; distances=[]; overlaps={}; repaired=0
+        clip=box(*bounds)
+        for f in features:
+            g=shape(f["geometry"])
+            if g.is_empty: continue
+            if not g.is_valid:
+                # Source hazard polygons occasionally self-touch. Repair only for
+                # preliminary overlay, flag it explicitly; never repair the parcel.
+                g=make_valid(g);repaired+=1
+                if g.is_empty or not g.is_valid: raise ValueError("Geometría de capa inválida")
+            p=f.get("properties") or {}
+            name=str(p.get(label) or "Sin clasificación publicada")[:160]
+            legend_name=title if kind=="line" else name
+            if legend_name not in categories: categories[legend_name]=HAZARD_COLORS.get(name.lower(),PALETTE[len(categories)%len(PALETTE)]) if key in ("landslide","flood","subsidence","volcanic","ashfall") else "#397fa2" if kind=="line" else PALETTE[len(categories)%len(PALETTE)]
+            color=categories[legend_name]
+            g=g.intersection(clip)
+            if g.is_empty: continue
+            overlays.append((g,color))
+            proj=transform(PROJECTION.transform,g)
+            distance=target.distance(proj)
+            distances.append((distance,name))
+            if kind=="polygon" and target.intersects(proj):
+                overlap=target.intersection(proj).area if parcel is not None else None
+                if overlap is None or overlap>0:
+                    entry=overlaps.setdefault(name,{"geoms":[],"attributes":{k:str(p[k])[:250] for k in fields.split(",") if p.get(k) not in (None,"")}})
+                    if overlap is not None: entry["geoms"].append(target.intersection(proj))
+        for name,entry in overlaps.items():
+            hits.append({"class":name,"area_percent":round(100*unary_union(entry["geoms"]).area/target.area,1) if entry["geoms"] else None,"attributes":entry["attributes"]})
+        if kind=="polygon":
+            summary="; ".join(dict.fromkeys(h["class"] for h in hits)) if hits else "Sin intersección detectada en las entidades devueltas."
+            if hits and parcel is not None: summary += " (ver cobertura por clase; las clases pueden superponerse)."
+        else:
+            summary=f"Distancia mínima cartográfica {'al límite del predio' if parcel is not None else 'al punto'}: {min(distances)[0]:.1f} m ({min(distances)[1]})." if distances else "Sin entidad devuelta en el entorno consultado."
+        m={"hits":hits[:20],"features_returned":len(features),"source_geometries_repaired":repaired}
+        if distances: m.update(nearest_m=round(min(distances)[0],1),nearest_class=min(distances)[1])
+        detail=("IIGE, geología general; escala y fecha específica no confirmadas. Unidad cartografiada, no sondeos ni estratigrafía del subsuelo." if url == IIGE_GENERAL else "IIGE, cartografía geológica 1:100.000; unidad cartografiada, no sondeos ni estratigrafía del subsuelo." if url.startswith(IIGE) else
+                "GeoQuito PUGS 2024; referencia cartográfica. No prueba cobertura completa, seguridad, derecho de vía, acceso legal ni autorización.")
+        if repaired: detail += f" {repaired} geometrías de fuente con autointersecciones se repararon para la visualización y cálculo preliminar; revisar contra cartografía oficial."
+        im=chart(bounds,parcel,ref,overlays=overlays,legend=[(k,v) for k,v in categories.items()],title=title) if features else None
+        return {"key":key,"title":title,"status":"available" if features else "no_features","summary":summary,"metrics":m,"detail":detail,"source":url,"image":im}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, GEOSException):
+        return unavailable(key,title,url)
+
+
+def recommendations(irm, layers, project, parcel):
+    indexed={l["key"]:l for l in layers}
+    rec=[]
+    if irm.get("flags"):
+        rec.append({"level":"required","title":"Resolver condicionantes del IRM","text":" ".join(irm["flags"])+" No avanzar a licenciamiento sin revisar estas condiciones con el municipio."})
+    if not parcel:
+        rec.append({"level":"required","title":"Confirmar el predio","text":"Obtener un límite catastral y levantamiento concordantes; el punto del IRM no define superficie."})
+    land=irm.get("land_use") or ""
+    if "Residencial" in land and project in ("apartments","housing"):
+        rec.append({"level":"potential","title":"Explorar un anteproyecto residencial","text":"El uso residencial declarado permite evaluar la tipología conceptualmente. Verificar usos específicos, unidades, cesiones, estacionamientos, servicios y restricciones; no es confirmación de compatibilidad."})
+    else:
+        rec.append({"level":"review","title":"Verificar compatibilidad urbanística","text":"Confirmar que la tipología, intensidad y uso propuesto estén expresamente permitidos en el IRM y el PUGS vigentes."})
+    slope=indexed.get("slope",{}).get("metrics",{})
+    if slope.get("cells",0)>=3:
+        if slope.get("slope_gt30_cell_pct",0)>25:
+            rec.append({"level":"review","title":"Estudiar implantación adaptada a ladera","text":"Una proporción importante de las celdas de superficie presenta pendiente ≥30%. Comparar alternativas escalonadas y evitar decidir cortes, rellenos o muros sin topografía y estudio geotécnico."})
+        else:
+            rec.append({"level":"review","title":"Comparar alternativas de implantación","text":"Usar el mapa indicativo de pendiente para orientar el levantamiento y estudiar distribución de bloques, circulación y drenaje. El DSM no prueba terreno plano ni estabilidad."})
+    else:
+        rec.append({"level":"required","title":"Obtener topografía detallada","text":"No hay suficientes datos de pendiente predial. Solicitar MDT de mayor resolución y levantamiento antes de fijar la implantación."})
+    for k in ("landslide","flood","subsidence","volcanic","ashfall"):
+        l=indexed.get(k,{})
+        hits=l.get("metrics",{}).get("hits",[])
+        if hits:
+            rec.append({"level":"review","title":l["title"],"text":"Clases cartografiadas en el predio o punto: "+", ".join(dict.fromkeys(h["class"] for h in hits))+". Contrastar con gestión de riesgos; no constituye clasificación geotécnica."})
+    geology=indexed.get("geology",{}).get("metrics",{}).get("hits",[])
+    if geology:
+        rec.append({"level":"review","title":"Formación geológica cartografiada","text":"Unidad reportada: "+", ".join(dict.fromkeys(h["class"] for h in geology))+". Los atributos litológicos orientan la campaña geotécnica; no determinan profundidad ni tipo de cimentación."})
+    rec.append({"level":"required","title":"Suelo, geología y agua","text":"Investigar estratigrafía, resistencia y nivel freático mediante geotecnia de campo. Revisar quebradas, escorrentía y drenaje; no se ha medido humedad del suelo ni capacidad portante."})
+    rec.append({"level":"review","title":"Accesos, servicios y costos","text":"Confirmar accesos vehiculares reales y derechos de vía, capacidad de agua, alcantarillado, energía y costos de urbanización antes de comprometer inversión."})
+    return rec
+
+
+async def analyze(irm,project):
+    if project not in PROJECT_TYPES: raise ValueError("Tipología de proyecto no válida")
+    ref=geographic(irm)
+    async with httpx.AsyncClient(timeout=18,limits=httpx.Limits(max_connections=5,max_keepalive_connections=4),follow_redirects=False) as client:
+        parcel,note=await retrieve_parcel(client,irm,ref)
+        target=parcel if parcel is not None else ref
+        if target is None:
+            layers=[unavailable("slope","Topografía y pendiente",DEM_INFO,"No hay localización suficiente.")]+[unavailable(k,t,u,"No hay localización suficiente.") for k,t,u,*_ in LAYERS]
+        else:
+            bounds=bbox_for(target)
+            sem=asyncio.Semaphore(4)
+            async def slope():
+                try:
+                    return await asyncio.to_thread(terrain,bounds,parcel,ref)
+                except Exception:
+                    return unavailable("slope","Topografía y pendiente",DEM_INFO,"No se pudo leer el DEM de superficie para esta ubicación.")
+            layers=await asyncio.gather(slope(),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
+    layers=list(layers)
+    layers.append(unavailable("moisture","Humedad del suelo y nivel freático","https://nsidc.org/data/spl3smp_e/versions/6","No medidos. No se usa un producto satelital regional como dato predial."))
+    caps={}
+    if irm.get("area") and isinstance(irm.get("cos_pb"),(int,float)) and 0<=irm["cos_pb"]<=100:
+        caps["footprint_m2"]=round(irm["area"]*irm["cos_pb"]/100,2)
+    if irm.get("area") and isinstance(irm.get("cos_total"),(int,float)) and 0<=irm["cos_total"]<=2000:
+        caps["total_m2"]=round(irm["area"]*irm["cos_total"]/100,2)
+    result={"irm":irm,"project":PROJECT_TYPES[project],"generated_at":datetime.now(timezone.utc).isoformat(),
+            "reference":{"longitude":ref.x,"latitude":ref.y} if ref is not None else None,
+            "parcel":{"geometry":parcel.__geo_interface__ if parcel is not None else None,
+                      "area_m2":round(project_polygon(parcel).area,1) if parcel is not None else None,"source":CADASTRE,"note":note},
+            "capacity":caps,"layers":layers,"recommendations":recommendations(irm,layers,project,parcel is not None),
+            "conclusion":"Estudio preliminar condicionado. No es una certificación de factibilidad urbana, geotécnica, económica ni un permiso de construcción.",
+            "map":chart(bbox_for(target),parcel,ref,title="Ubicación y límite catastral") if target is not None else None}
+    result["pdf"]=base64.b64encode(await asyncio.to_thread(report_pdf,result)).decode("ascii")
+    return result
+
+
+def report_pdf(result):
+    """Multi-page PDF with data maps, provenance, limitations and recommendations."""
+    doc=fitz.open(); page=None; y=0
+    def new(title):
+        nonlocal page,y
+        page=doc.new_page(width=595,height=842)
+        page.draw_rect(fitz.Rect(0,0,595,74),color=None,fill=(.07,.23,.22))
+        page.insert_text((38,30),"PredioAI  |  ANÁLISIS TERRITORIAL",fontsize=10,color=(1,1,1))
+        page.insert_text((38,55),title,fontsize=18,color=(1,1,1))
+        page.insert_text((38,816),f"Evaluación preliminar  •  Predio {result['irm']['predio']}  |  {len(doc)}",fontsize=9,color=(.35,.42,.39))
+        y=92
+    def text(value,size=11,bold=False):
+        nonlocal y
+        value=str(value).replace("≥",">=").replace("≤","<=").replace("–","-").replace("—","-")
+        for line in textwrap.wrap(value,width=95 if size==10 else 83 if size==11 else 63,break_long_words=True,replace_whitespace=True) or [""]:
+            if y>787:new("Continuación del informe")
+            page.insert_text((38,y),line,fontsize=size,fontname="hebo" if bold else "helv",color=(.10,.20,.18))
+            y+=size+4
+        y+=7
+    def image(data):
+        nonlocal y
+        if not data:return
+        if y+385>787:new("Cartografía de evidencia")
+        page.insert_image(fitz.Rect(38,y,557,y+389),stream=base64.b64decode(data),keep_proportion=True)
+        y+=400
+    def section(title):
+        nonlocal y
+        if y>705:new("Continuación del informe")
+        text(title,14,True)
+    irm=result["irm"]
+    new("Informe de prefactibilidad territorial")
+    text(f"Predio {irm['predio']}  |  {irm.get('sector') or 'Sector no identificado'}  |  {irm.get('parish') or 'Parroquia no identificada'}",14,True)
+    text(f"Escenario: {result['project']}  ·  IRM: {irm.get('date') or 'fecha no detectada'}  ·  Consulta: {result['generated_at'][:10]}")
+    text(result["conclusion"],11,True)
+    text("Fuente documental: IRM aportado; campos extraídos sin certificación. Datos personales del titular excluidos.")
+    if result["reference"]:text(f"Coordenada referencial WGS84: {result['reference']['latitude']:.7f}, {result['reference']['longitude']:.7f}")
+    text(result["parcel"]["note"])
+    if result["parcel"].get("area_m2") is not None: text(f"Área de geometría catastral proyectada: {result['parcel']['area_m2']:,.1f} m² (referencial).",10)
+    for k,label in (("area","Área según escritura (m²)"),("graphic_area","Área gráfica IRM (m²)"),("land_use","Uso de suelo"),("cos_pb","COS PB (%)"),("cos_total","COS total (%)"),("floors","Pisos"),("height","Altura (m)"),("services","Factibilidad declarada de servicios")):
+        v=irm.get(k)
+        text(f"{label}: {v if v is not None else 'No detectado'}",10)
+    for k,label in (("footprint_m2","Ocupación teórica PB"),("total_m2","Área computable total teórica")):
+        if k in result["capacity"]: text(f"{label}: {result['capacity'][k]:,.2f} m² (antes de afectaciones; no es área autorizada).",10)
+    new("Recomendaciones y condiciones")
+    for r in result["recommendations"]:
+        section(r["title"]);text(r["text"])
+    if result.get("map"):
+        new("Localización del predio")
+        image(result["map"]);text(result["parcel"]["source"],10)
+    nonmap_started=False
+    for l in sorted(result["layers"],key=lambda x:not bool(x.get("image"))):
+        if l.get("image"):new(l["title"][:58])
+        else:
+            if not nonmap_started or y>665:new("Resultados y datos no disponibles")
+            nonmap_started=True
+            section(l["title"])
+        text(l["summary"],11,True);text(l["detail"],10)
+        for h in l.get("metrics",{}).get("hits",[])[:10]:
+            pct=h.get("area_percent")
+            text(h["class"]+(f": {pct}% de superficie (por clase)" if pct is not None else " (punto de referencia)")+" · "+", ".join(f"{k}: {v}" for k,v in h.get("attributes",{}).items()),10)
+        if l.get("metrics",{}).get("classes"):
+            text("Distribución de celdas: "+"; ".join(f"{c['label']}: {c['percent']}%" for c in l["metrics"]["classes"]),10)
+        if l.get("image"):image(l["image"])
+        text("Fuente: "+l["source"],10)
+    return doc.tobytes(garbage=4,deflate=True)
