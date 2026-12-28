@@ -142,3 +142,29 @@ def test_satellite_url_is_external_and_centers_target():
     assert url.hostname=="www.google.com"
     args=parse_qs(url.query)
     assert args["basemap"]==["satellite"] and args["center"]==["-0.1234000,-78.4581000"]
+
+
+def test_orthophoto_uses_verified_wms_and_rejects_missing_data(monkeypatch):
+    import io
+    import httpx
+    import pytest
+    from PIL import Image
+    from app import site_feasibility as sf
+    ref=geographic(PILOT);p=ref.buffer(.0003)
+    assert sf.IGM_ORTHO_BOUNDS[0]<ref.x<sf.IGM_ORTHO_BOUNDS[2]
+    with pytest.raises(ValueError):sf.orthophoto(None,Point(-79,-.6))
+    transparent=False
+    def request(req):
+        assert str(req.url).startswith(sf.IGM_ORTHO)
+        assert req.url.params["LAYERS"]==sf.IGM_ORTHO_LAYER
+        assert req.url.params["SRS"]=="EPSG:4326"
+        buf=io.BytesIO()
+        Image.new("RGBA",(int(req.url.params["WIDTH"]),int(req.url.params["HEIGHT"])),(10,120,25,0 if transparent else 255)).save(buf,format="PNG")
+        return httpx.Response(200,headers={"content-type":"image/png"},content=buf.getvalue())
+    original=httpx.Client
+    monkeypatch.setattr(sf.httpx,"Client",lambda **kw:original(transport=httpx.MockTransport(request)))
+    r=sf.orthophoto(p,ref)
+    assert r["metrics"]["source_resolution_m"]==.3 and r["metrics"]["acquisition_date"]=="2023-06-12"
+    assert r["image"] and r["metrics"]["valid_sample_percent"]==100
+    transparent=True
+    with pytest.raises(ValueError):sf.orthophoto(p,ref)

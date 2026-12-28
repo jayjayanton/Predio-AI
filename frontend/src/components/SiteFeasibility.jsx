@@ -4,7 +4,7 @@ import './SiteFeasibility.css';
 
 const projects=[['apartments','Conjunto de departamentos'],['housing','Vivienda residencial'],['subdivision','Urbanización / subdivisión'],['commercial','Proyecto comercial']];
 const sections=[
-  ['Entorno catastral e imagen del sitio',['cadastre_context','imagery']],
+  ['Entorno catastral e imagen del sitio',['cadastre_context','orthophoto','imagery']],
   ['Terreno y geología cartografiada',['slope','geology','geology_detail','deposits','faults']],
   ['Subsuelo y geotecnia',['subsurface']],
   ['Amenazas naturales',['landslide','flood','subsidence','volcanic','ashfall']],
@@ -138,7 +138,7 @@ export default function SiteFeasibility({api,initialFile}){
       </div>
       <div className="sf-alert"><strong>Prefactibilidad condicionada</strong><p>{result.conclusion} {count} de {result.layers.length} capas con evidencia cartográfica devuelta; consulta {result.generated_at.slice(0,10)}.</p></div>
       <div className="sf-overview">
-        <div className="sf-panel"><h3>Localización</h3>{(result.layers.find(l=>l.key==='imagery')?.image||result.map)?<img className="sf-location-map" src={imgSrc(result.layers.find(l=>l.key==='imagery')?.image||result.map)} alt="Mapa del predio, punto referencial, escala y norte"/>:<p>Localización no disponible.</p>}<p>{result.parcel.note}</p>{result.reference&&<p className="sf-coordinate">{result.reference.latitude.toFixed(7)}, {result.reference.longitude.toFixed(7)} · WGS84</p>}<a href={result.parcel.source} target="_blank" rel="noopener noreferrer">Fuente catastral ↗</a>{result.satellite_url&&<p><a href={result.satellite_url} target="_blank" rel="noopener noreferrer">Abrir imagen satelital de mayor detalle en Google Maps ↗</a><small> · Visor externo; resolución y fecha dependen del proveedor.</small></p>}</div>
+        <div className="sf-panel"><h3>Localización</h3>{(result.layers.find(l=>l.key==='orthophoto')?.image||result.layers.find(l=>l.key==='imagery')?.image||result.map)?<img className="sf-location-map" src={imgSrc(result.layers.find(l=>l.key==='orthophoto')?.image||result.layers.find(l=>l.key==='imagery')?.image||result.map)} alt="Mapa del predio, punto referencial, escala y norte"/>:<p>Localización no disponible.</p>}<p>{result.parcel.note}</p>{result.reference&&<p className="sf-coordinate">{result.reference.latitude.toFixed(7)}, {result.reference.longitude.toFixed(7)} · WGS84</p>}<a href={result.parcel.source} target="_blank" rel="noopener noreferrer">Fuente catastral ↗</a>{result.satellite_url&&<p><a href={result.satellite_url} target="_blank" rel="noopener noreferrer">Abrir imagen satelital de mayor detalle en Google Maps ↗</a><small> · Visor externo; resolución y fecha dependen del proveedor.</small></p>}</div>
         <div className="sf-panel"><h3>Información del IRM</h3><dl className="sf-metrics">
           <Metric name="Área escritura" value={fmt(result.irm.area,' m²')}/><Metric name="Área catastral calculada" value={fmt(result.parcel.area_m2,' m²')}/>
           <Metric name="COS PB" value={fmt(result.irm.cos_pb,'%')}/><Metric name="COS total" value={fmt(result.irm.cos_total,'%')}/>

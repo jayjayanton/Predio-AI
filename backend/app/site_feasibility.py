@@ -31,6 +31,9 @@ IIGE = "https://capas.geoenergia.gob.ec/arcgis/rest/services/GEOLOGIA_100k_v/Map
 IIGE_GENERAL = "https://capas.geoenergia.gob.ec/arcgis/rest/services/Geologia_General/MapServer/0"
 DEM_SOURCE = "https://copernicus-dem-30m.s3.amazonaws.com/"
 STAC = "https://earth-search.aws.element84.com/v1/search"
+IGM_ORTHO = "https://www.geoportaligm.gob.ec/orto/toma2023/wms"
+IGM_ORTHO_LAYER = "otf_uem3_20230612_lloa_tambillo_llano_chico_alangasi_30cm_5k"
+IGM_ORTHO_BOUNDS = (-78.69137318722524,-0.4886153840292758,-78.32576408271193,0.0003565185338522)
 SENTINEL_INFO = "https://registry.opendata.aws/sentinel-2-l2a-cogs/"
 DEM_INFO = "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"
 PROJECT_TYPES = {"apartments": "Conjunto de departamentos", "housing": "Vivienda residencial", "subdivision": "Urbanización / subdivisión", "commercial": "Proyecto comercial"}
@@ -558,6 +561,44 @@ def satellite_imagery(bounds, parcel, ref):
     raise ValueError("Sin escena Sentinel-2 utilizable en la búsqueda acotada.")
 
 
+def orthophoto(parcel,ref):
+    """Official IGM WMS 2023, verified Quito coverage. Never substitute unrelated imagery."""
+    from rasterio.features import geometry_mask
+    from rasterio.transform import from_bounds as grid
+    target=parcel if parcel is not None else ref.buffer(.0002)
+    bounds=tuple(round(v,6) for v in square_bounds(bbox_for(target,120)))
+    if not box(*IGM_ORTHO_BOUNDS).covers(box(*bounds)):
+        raise ValueError("Fuera de la extensión publicada de la ortofoto Quito 2023.")
+    width_m=Geod(ellps="WGS84").inv(bounds[0],(bounds[1]+bounds[3])/2,bounds[2],(bounds[1]+bounds[3])/2)[2]
+    # IGM WMS rejects some very fine output grids; request ~0.7 m or coarser.
+    size=max(200,min(900,int(width_m/.70)))
+    params={"SERVICE":"WMS","VERSION":"1.1.1","REQUEST":"GetMap","LAYERS":IGM_ORTHO_LAYER,
+        "STYLES":"","SRS":"EPSG:4326","BBOX":",".join(map(str,bounds)),"WIDTH":size,"HEIGHT":size,"FORMAT":"image/png","TRANSPARENT":"TRUE"}
+    with httpx.Client(timeout=18,follow_redirects=False) as client:
+        with client.stream("GET",IGM_ORTHO,params=params) as response:
+            response.raise_for_status()
+            if not response.headers.get("content-type","").startswith("image/png"):raise ValueError("Respuesta WMS no es PNG")
+            content=bytearray()
+            for chunk in response.iter_bytes():
+                content.extend(chunk)
+                if len(content)>6_000_000:raise ValueError("Ortofoto demasiado extensa")
+    with Image.open(io.BytesIO(content)) as im:
+        if im.size!=(size,size):raise ValueError("Dimensión WMS inesperada")
+        rgba=np.array(im.convert("RGBA"))
+    valid=rgba[:,:,3]>0
+    # WMS may encode nodata as solid black rather than transparent.
+    valid &= np.any(rgba[:,:,:3]!=0,axis=2)
+    mask=geometry_mask([mapping(target)],out_shape=(size,size),transform=grid(*bounds,size,size),invert=True)
+    if not mask.any() or np.mean(valid[mask])<.9 or np.mean(valid)<.75:raise ValueError("Cobertura de ortofoto insuficiente")
+    rgb=rgba[:,:,:3].copy();rgb[~valid]=(181,184,185)
+    effective=width_m/size
+    return {"key":"orthophoto","title":"Ortofotografía aérea IGM de alta resolución","status":"available","source":IGM_ORTHO,
+        "summary":f"Captura 12/06/2023 · resolución de origen 0,30 m; píxel solicitado al WMS ~{effective:.2f} m. Entorno cercano del predio.",
+        "detail":"Instituto Geográfico Militar del Ecuador (IGM), ortofoto Quito 2023, sensor Ultracam Eagle Mark-3; capa "+IGM_ORTHO_LAYER+". Fuente WMS pública, GetCapabilities declara sin tasas ni restricciones de acceso. Imagen histórica, no en vivo; no confirma construcciones actuales ni linderos físicos. Gris: sin datos. Margen aproximado de 120 m.",
+        "metrics":{"acquisition_date":"2023-06-12","source_resolution_m":.3,"requested_pixel_m":round(effective,2),"context_margin_m":120,"valid_sample_percent":round(float(np.mean(valid[mask]))*100,1)},
+        "image":chart(bounds,parcel,ref,raster=(rgb,bounds),legend=[("Ortofoto IGM · 2023","#42664a"),("Sin datos","#b5b8b9")],title="Ortofotografía aérea IGM · 2023-06-12",parcel_color="#ffce32")}
+
+
 LAYERS = [
     ("geology","Formación geológica cartografiada",IIGE_GENERAL,"ENT_GEOL,LIT,LITOLOGIA,COD_OK","ENT_GEOL","polygon"),
     ("geology_detail","Unidad geológica 1:100.000",IIGE+"8","nug,lit,cod,epa","nug","polygon"),
@@ -676,7 +717,7 @@ async def analyze(irm,project):
         parcel,note=await retrieve_parcel(client,irm,ref)
         target=parcel if parcel is not None else ref
         if target is None:
-            layers=[unavailable("imagery","Imagen satelital en color real",SENTINEL_INFO,"No hay localización suficiente."),unavailable("slope","Topografía y pendiente",DEM_INFO,"No hay localización suficiente.")]+[unavailable(k,t,u,"No hay localización suficiente.") for k,t,u,*_ in LAYERS]
+            layers=[unavailable("orthophoto","Ortofotografía aérea IGM de alta resolución",IGM_ORTHO,"No hay localización suficiente."),unavailable("imagery","Imagen satelital en color real",SENTINEL_INFO,"No hay localización suficiente."),unavailable("slope","Topografía y pendiente",DEM_INFO,"No hay localización suficiente.")]+[unavailable(k,t,u,"No hay localización suficiente.") for k,t,u,*_ in LAYERS]
         else:
             bounds=bbox_for(target)
             sem=asyncio.Semaphore(4)
@@ -690,7 +731,10 @@ async def analyze(irm,project):
                     return await asyncio.to_thread(satellite_imagery,bbox_for(target,500),parcel,ref)
                 except Exception:
                     return unavailable("imagery","Imagen satelital en color real",SENTINEL_INFO,"No se obtuvo una escena utilizable en la búsqueda reciente. No se sustituye por una imagen simulada.")
-            layers=await asyncio.gather(imagery(),slope(),cadastre_context(client,parcel,ref,irm["predio"]),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
+            async def ortho():
+                try:return await asyncio.to_thread(orthophoto,parcel,ref)
+                except Exception:return unavailable("orthophoto","Ortofotografía aérea IGM de alta resolución",IGM_ORTHO,"Sin cobertura de ortofoto IGM 2023 válida para esta ubicación; usar contexto Sentinel-2 y visor externo.")
+            layers=await asyncio.gather(imagery(),ortho(),slope(),cadastre_context(client,parcel,ref,irm["predio"]),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
     layers=list(layers)
     if target is None:layers.append(unavailable("cadastre_context","Entorno catastral",CADASTRE))
     try:layers.append(await asyncio.to_thread(geotech_context,parcel,ref))
@@ -759,8 +803,13 @@ def report_pdf(result):
         else: cover.insert_textbox(ir,"No disponible en esta consulta",fontsize=12,align=1,color=(.35,.42,.39))
         cover.insert_textbox(fitz.Rect(rect.x0+9,rect.y1-31,rect.x1-9,rect.y1-3),description,fontsize=8,color=(.25,.36,.31))
     sat=indexed.get("imagery",{})
-    panel(fitz.Rect(36,167,559,492),"Entorno del predio · Sentinel-2",sat.get("image"),
-          ("Captura "+sat.get("metrics",{}).get("acquisition_date","no disponible")+" | RGB 10 m | vista con margen de ~500 m; no es imagen en vivo.") if sat.get("image") else "Sin imagen válida; no se sustituye por fotografía genérica.")
+    ortho=indexed.get("orthophoto",{})
+    if ortho.get("image"):
+        panel(fitz.Rect(36,167,559,492),"Ortofotografía aérea del predio · IGM",ortho["image"],
+              "Captura 12/06/2023 | fuente 30 cm | imagen histórica IGM; Sentinel-2 reciente en páginas interiores.")
+    else:
+        panel(fitz.Rect(36,167,559,492),"Entorno del predio · Sentinel-2",sat.get("image"),
+              ("Captura "+sat.get("metrics",{}).get("acquisition_date","no disponible")+" | RGB 10 m | vista con margen de ~500 m; no es imagen en vivo.") if sat.get("image") else "Sin imagen válida; no se sustituye por fotografía genérica.")
     slope=indexed.get("slope",{});geo=indexed.get("subsurface",{})
     panel(fitz.Rect(36,503,292,727),"Pendiente · recorte catastral",slope.get("parcel_image"),
           "Copernicus GLO-30 DSM (~30 m); no es levantamiento de terreno.")
@@ -871,7 +920,7 @@ def combined_report(entries, project):
         layers={l["key"]:l for l in r["layers"]}
         line(f"Predio {r['irm']['predio']} | {r['irm'].get('parish') or 'Parroquia no detectada'}",True)
         line(f"Área catastral: {r['parcel'].get('area_m2') if r['parcel'].get('area_m2') is not None else 'No disponible'} m²")
-        for key in ("cadastre_context","slope","geology","subsurface","landslide","road_local","imagery"):
+        for key in ("cadastre_context","slope","geology","subsurface","landslide","road_local","imagery","orthophoto"):
             l=layers.get(key)
             if l: line(l["title"]+": "+l["summary"])
         if r["recommendations"]: line("Paso prioritario de revisión: "+r["recommendations"][0]["title"])
