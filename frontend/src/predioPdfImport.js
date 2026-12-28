@@ -1,7 +1,9 @@
 // Conservative local extraction of clearly labeled Quito predio identifiers.
 // No network request, OCR, identity, address or ownership extraction.
-const ID = '(\\d{3,15})';
-const labeled = new RegExp('(?:n(?:[úu]mero|[º°o.]*)\\s*(?:de\\s*)?(?:predio|predial)|n[_\\s-]*predio|predio\\s*(?:n[º°uú]mero|n[º°.]|#)?|predial\\s*n[º°.]?)\\s*[:#–-]?\\s*' + ID + '(?!\\d)', 'gi');
+// Exclude IRM percentages and measured areas, even when next to "predio".
+const ID = '(\\d{3,15})(?!\\d|[.,]\\d|\\s*(?:%|m(?:2|²|\\b)))';
+const labeled = new RegExp('(?:n(?:[úu]mero|[º°o.]*)\\s*(?:de\\s*)?(?:predio|predial)|n[_\\s-]*predio|predio\\s*(?:n[º°uú]mero|n[º°.]|#)?|predial\\s*n[º°.]?)\\s*[:#–-]?\\s*' + ID, 'gi');
+const tableId = new RegExp('^' + ID + '(?:\\s+|$)', 'i');
 const keyPattern = /(?:clave\s*catastral|clave\s*cata|c[oó]digo\s*catastral)\s*[:#–-]?\s*([\d-]{8,30})/i;
 
 export function extractPredioCandidatesFromPages(pages) {
@@ -22,7 +24,7 @@ export function extractPredioCandidatesFromPages(pages) {
       // Table-like exports: after an explicit header, accept an ID only if
       // the row begins with it, never a stray unrelated number in running text.
       if (!ids.length && tableMode) {
-        const rowMatch = line.match(/^(\d{3,15})(?:\s+|$)/);
+        const rowMatch = line.match(tableId);
         if (rowMatch) ids.push(rowMatch[1]);
         else if (/^(?:total|observaci[oó]n|resumen|firma|fecha)\b/i.test(line)) tableMode = false;
       }
@@ -36,6 +38,21 @@ export function extractPredioCandidatesFromPages(pages) {
   }
   if (!found.size) warnings.push('No se encontró un número de predio explícito en el texto del PDF.');
   return { candidates: [...found.values()], warnings };
+}
+
+// The output most often has separate text spans for labels and values.
+// Group within two points of the first baseline in the row. Rounding to
+// a fixed grid can separate spans less than a point apart on a Quito IRM.
+export function pdfTextLines(items) {
+  const sorted = items.filter(item => item.str?.trim() && item.transform)
+    .sort((a, b) => b.transform[5] - a.transform[5]);
+  const rows = [];
+  for (const item of sorted) {
+    const last = rows.at(-1);
+    if (last && last[0].transform[5] - item.transform[5] <= 2) last.push(item);
+    else rows.push([item]);
+  }
+  return rows.map(row => row.sort((a, b) => a.transform[4] - b.transform[4]).map(item => item.str).join(' '));
 }
 
 export async function extractPredioCandidatesFromPdf(file) {
@@ -53,15 +70,7 @@ export async function extractPredioCandidatesFromPdf(file) {
     for (let n = 1; n <= document.numPages; n++) {
       const p = await document.getPage(n);
       const text = await p.getTextContent();
-      const rows = new Map();
-      for (const item of text.items) {
-        if (!item.str?.trim() || !item.transform) continue;
-        const y = Math.round(item.transform[5] / 3) * 3;
-        if (!rows.has(y)) rows.set(y, []);
-        rows.get(y).push({ x: item.transform[4], str: item.str });
-      }
-      const lines = [...rows.entries()].sort((a, b) => b[0] - a[0]).map(([, items]) =>
-        items.sort((a, b) => a.x - b.x).map(i => i.str).join(' '));
+      const lines = pdfTextLines(text.items);
       pages.push({ page: n, lines });
     }
     const result = extractPredioCandidatesFromPages(pages);

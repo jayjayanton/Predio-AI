@@ -6,6 +6,8 @@ import "./styles/main.css";
 
 import App from "./App.jsx";
 import "./styles/polish.css";
+import '@fontsource-variable/manrope';
+import './styles/interface.css';
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

@@ -1,5 +1,7 @@
 import React, {useState} from 'react';
 import {OBRA_METRICA_URL} from '../productLinks.js';
+import {ArrowRight, ArrowUpRight, ChevronDown, CirclePlay, DraftingCompass, FileUp, Map, MapPin, Search, BookOpen} from 'lucide-react';
+import {municipalIRM} from './Navigation.jsx';
 import '../styles/overview.css';
 
 function Icon({name, className = ''}) {
@@ -21,14 +23,14 @@ function ParcelExample() {
   const [expanded, setExpanded] = useState(false);
   return <figure className="po-parcel-example" aria-labelledby="po-example-title">
     <figcaption className="po-preview-toolbar">
-      <div className="po-preview-heading"><span className="po-preview-logo"><Icon name="layers"/></span><div><h2 id="po-example-title">Tu propiedad, en perspectiva</h2><span>Vista interactiva · Predio ficticio</span></div></div>
+      <div className="po-preview-heading"><span className="po-preview-logo"><Icon name="layers"/></span><div><h2 id="po-example-title">Huella de la vivienda</h2><span>Vista interactiva · Predio ficticio</span></div></div>
       <div className="po-example-controls" role="group" aria-label="Comparar la huella en el ejemplo">
         <button type="button" aria-pressed={!expanded} onClick={() => setExpanded(false)}>Actual</button>
         <button type="button" aria-pressed={expanded} onClick={() => setExpanded(true)}>Con ampliación</button>
       </div>
     </figcaption>
     <div className="po-preview-canvas">
-      <div className="po-map-label"><Icon name="pin"/><span>Un terreno. Más posibilidades.</span></div>
+      <div className="po-map-label"><Icon name="pin"/><span>Ejemplo de ampliación</span></div>
       <svg className="po-parcel-drawing" viewBox="0 0 1120 520" role="img" aria-label={`Ejemplo ilustrativo, no es un mapa real. Predio de 20 por 15 metros, 300 metros cuadrados. Huella existente de 80 metros cuadrados${expanded ? ', con una ampliación propuesta de 12 metros cuadrados' : ''}.`}>
         <defs>
           <pattern id="po-city-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#dce8e3" strokeWidth=".7"/></pattern>
@@ -72,13 +74,6 @@ function ParcelExample() {
         <text x="603" y="411" textAnchor="middle" fill="#738b7e" fontSize="12" letterSpacing="3">ACCESO AL PREDIO</text>
         <g transform="translate(1054 455)" fill="none" stroke="#60816f" strokeWidth="1.5"><circle r="21" fill="#f9fcfa"/><path d="M0 13V-11m-5 5 5-7 5 7"/><text x="0" y="-30" textAnchor="middle" stroke="none" fill="#446b55" fontSize="12">N</text></g>
       </svg>
-      <aside className="po-preview-card" aria-label="Información del escenario ilustrativo">
-        <div className="po-preview-card-icon"><Icon name="home"/></div>
-        <span className="po-small-label">ESCENARIO DE EJEMPLO</span>
-        <h3>Espacio para<br/>tu próxima idea.</h3>
-        <p>Compara la huella actual con una posible ampliación.</p>
-        <div className="po-scenario-status"><Icon name="layers"/><span>{expanded ? 'Propuesta de ampliación' : 'Construcción existente'}</span></div>
-      </aside>
       <div className="po-map-legend"><span><i/>Terreno</span><span><i/>Huella construida</span><span><i/>Retiros ilustrativos</span></div>
     </div>
     <dl className="po-parcel-metrics" aria-live="polite">
@@ -90,54 +85,61 @@ function ParcelExample() {
   </figure>;
 }
 
-export default function ProductOverview({onExplore, onConsult, onBlueprints, onAnalytics, onTerritory}) {
-  return <section className="product-overview" aria-label="Análisis predial en el Distrito Metropolitano de Quito">
-    <section className="po-hero" aria-labelledby="po-hero-title">
-      <div className="po-hero-copy">
-        <p className="po-eyebrow"><Icon name="pin"/> TU PROPIEDAD EN QUITO, MÁS CLARA</p>
-        <h1 id="po-hero-title">Conoce tu predio.<br/><em>Imagina lo que sigue.</em></h1>
-        <p className="po-hero-description">Entiende tu casa o terreno antes de dar el siguiente paso. Consulta con tu número de predio o clave catastral, explora sus límites y evalúa una ampliación. Puedes empezar aunque no tengas planos.</p>
-        <div className="po-hero-actions">
-          <button type="button" className="po-button po-button-secondary" onClick={onTerritory}>Análisis territorial →</button>
-          <button type="button" className="po-button po-button-primary" onClick={onConsult}>Consultar mi predio</button>
-          <button type="button" className="po-button po-button-secondary" onClick={onExplore}><Icon name="map"/>Explorar el mapa</button>
+function Shortcut({icon: Symbol, title, detail, onClick, tone, action}) {
+  return <button className={'pa-shortcut '+tone} onClick={onClick} type="button" aria-label={title}>
+    <span className="pa-tool-icon"><Symbol aria-hidden="true" size={25} strokeWidth={1.85}/></span>
+    <span className="pa-tool-text"><strong>{title}</strong><span>{detail}</span></span>
+    <span className="pa-tool-go">{action}<ArrowRight size={17} aria-hidden="true"/></span>
+  </button>;
+}
+
+export default function ProductOverview({onExplore,onConsult,onBlueprints,onAnalytics,onTerritory,onExample,onHelp,phase}) {
+  return <section className="product-overview" aria-label="Análisis predial en Quito">
+    <section className="pa-hero" aria-labelledby="pa-welcome">
+      <div className="pa-landscape" aria-hidden="true">
+        <img alt="" src={import.meta.env.BASE_URL+'images/quito-ilustracion.webp'} width="1984" height="793" fetchpriority="high"/>
+      </div>
+      <div className="pa-welcome">
+        <span className="pa-place"><MapPin size={17} aria-hidden="true"/>Quito, Ecuador</span>
+        <h1 id="pa-welcome">¿Qué puedes construir<br/> en tu predio?</h1>
+        <p>Sube tu Informe de Regulación Metropolitana (IRM) y revisa en un solo PDF los pisos que indica el Municipio, la pendiente del terreno y las obras cercanas.</p>
+        <div className="pa-hero-actions">
+          <button type="button" className="pa-action" onClick={onTerritory}><FileUp size={20} aria-hidden="true"/>{phase==='busy'?'Ver avance':phase==='ready'?'Volver a mi informe':'Analizar mi IRM'}</button>
+          {phase==='idle'?<button type="button" className="pa-example" onClick={onExample}><CirclePlay size={20} aria-hidden="true"/>Ver ejemplo</button>:
+          <button type="button" className="pa-example" onClick={onHelp}><BookOpen size={19} aria-hidden="true"/>Ver guía</button>}
         </div>
-        <p className="po-hero-footnote">Para propietarios y para el arquitecto independiente o estudio pequeño en Quito.</p>
+        <a className="pa-get-irm" href={municipalIRM} target="_blank" rel="noopener noreferrer">¿No tienes el IRM? <span>Consíguelo en el Municipio</span><ArrowUpRight size={15} aria-hidden="true"/></a>
       </div>
-      <div className="po-preview-wrap"><ParcelExample/></div>
+      <span className="pa-photo-note">Imagen ilustrativa</span>
     </section>
-
-    <section className="po-capabilities" aria-label="Qué puedes hacer con PredioAI">
-      <div><Icon name="map"/><span>Tu terreno, en el mapa</span></div>
-      <div><Icon name="layers"/><span>Catastro y contexto municipal</span></div>
-      <div><Icon name="ruler"/><span>Planos y ampliaciones</span></div>
-      <div><Icon name="file"/><span>Informes con tus hallazgos</span></div>
-    </section>
-
-    <section className="po-workflow" aria-labelledby="po-workflow-title">
-      <div className="po-section-heading"><p className="po-section-kicker">DE LA DUDA A UNA MEJOR DECISIÓN</p><h2 id="po-workflow-title">Una mirada completa.<br/><span>Un siguiente paso más claro.</span></h2><p>Conecta lo que ves en el terreno con lo que dicen los documentos.</p></div>
-      <div className="po-steps">
-        <article><div className="po-step-visual po-step-map" aria-hidden="true"><div className="po-mini-map"><span/><span/><span className="po-active-lot"><Icon name="pin"/></span><span/><span/><span/></div></div><h3>Encuentra tu punto de partida</h3><p>Consulta el predio, revisa sus linderos y compara las áreas de las fuentes municipales. Guarda los terrenos que quieres volver a revisar.</p><button type="button" className="po-text-button" onClick={onConsult}>Consultar mi propiedad</button></article>
-        <article><div className="po-step-visual po-step-plan" aria-hidden="true"><div className="po-mini-plan"><span/><span/><span/><span className="po-plan-extension"/><b>m²</b></div></div><h3>Dale espacio a tu proyecto</h3><p>Confirma la escala de tu plano y mide la huella: el área que ocupa tu construcción en planta baja. Dibuja una ampliación y revisa sus límites.</p><button type="button" className="po-text-button" onClick={onBlueprints}>Estudiar la huella de mi plano</button></article>
-        <article><div className="po-step-visual po-step-report" aria-hidden="true"><div className="po-mini-report"><Icon name="file"/><i/><i/><i/><span><Icon name="check"/>Hallazgos</span></div></div><h3>Lleva claridad a la conversación</h3><p>Contrasta la propuesta con el IRM revisado y crea un informe de hallazgos con tus observaciones para conversar con tu arquitecto.</p><button type="button" className="po-text-button" onClick={onBlueprints}>Preparar mi estudio</button></article>
+    <section className="pa-other" aria-labelledby="pa-other-heading">
+      <h2 id="pa-other-heading">Otras formas de empezar</h2>
+      <div className="pa-shortcuts">
+        <Shortcut icon={Search} title="Consultar mi predio" onClick={onConsult} tone="green" detail="Busca por número de predio o clave catastral para ver el área y los límites." action="Abrir consulta"/>
+        <Shortcut icon={Map} title="Explorar el mapa" onClick={onExplore} tone="blue" detail="Encuentra terrenos por parroquia y superficie. Guarda los que quieras comparar." action="Buscar terrenos"/>
+        <Shortcut icon={DraftingCompass} title="Revisar un plano" onClick={onBlueprints} tone="ochre" detail="Mide la huella de la construcción y prueba una ampliación en PDF, DXF o DWG." action="Abrir planos"/>
       </div>
     </section>
-
-    <section className="po-insight" aria-labelledby="po-insight-title">
-      <div className="po-insight-copy"><p className="po-section-kicker">ANTES DE AMPLIAR, ENTIENDE TU TERRENO</p><h2 id="po-insight-title">Tu idea merece<br/>una base clara.</h2><p>¿Cuánto espacio ocuparía tu proyecto? Reúne el catastro, la huella de tu casa y las condiciones del IRM para evaluar la propuesta con tu arquitecto.</p><button type="button" className="po-button po-button-light" onClick={onBlueprints}>Revisar una posible ampliación</button><p className="po-workflow-note">La revisión es preliminar. La aprobación de una ampliación corresponde al Municipio de Quito.</p></div>
-      <div className="po-insight-evidence"><div className="po-evidence-item"><span><Icon name="map"/></span><div><h3>El terreno que tienes</h3><p>Linderos, áreas registradas y contexto de la propiedad.</p></div></div><div className="po-evidence-item"><span><Icon name="home"/></span><div><h3>La huella que propones</h3><p>Un contorno medido, con una escala que puedes revisar.</p></div></div><div className="po-evidence-item"><span><Icon name="file"/></span><div><h3>Las condiciones que importan</h3><p>Ocupación y retiros contrastados con el IRM del predio.</p></div></div><div className="po-evidence-note"><Icon name="check"/><span>Fuentes y observaciones junto a cada decisión.</span></div></div>
+    <section className="pa-faq" aria-labelledby="pa-faq-heading">
+      <div className="pa-faq-top"><h2 id="pa-faq-heading">Preguntas frecuentes</h2><button className="pa-text-link" type="button" onClick={onHelp}><BookOpen size={18}/>Ver guía</button></div>
+      <details><summary>¿Cómo consigo mi IRM?<ChevronDown size={19}/></summary>
+        <p>En la <a href={municipalIRM} target="_blank" rel="noopener noreferrer">consulta municipal de Quito</a>, ingresa el número de predio, completa la verificación y guarda el informe con la opción Imprimir y luego Guardar como PDF. Revisa que puedas seleccionar el texto antes de subirlo.</p>
+      </details>
+      <details><summary>¿Necesito planos para analizar mi terreno?<ChevronDown size={19}/></summary>
+        <p>Puedes consultar un predio sin planos o subir solo el IRM para obtener un informe preliminar. Para medir la huella de tu casa, solicita el plano vigente a tu arquitecto. Tú o tu representante pueden <a href="https://pam.quito.gob.ec/MDMQ_Tramites/Operativas/FrmFichaTramite?codtt=240" target="_blank" rel="noopener noreferrer">consultar los requisitos para obtener copias municipales</a>.</p>
+      </details>
+      <details><summary>¿El informe confirma que puedo construir?<ChevronDown size={19}/></summary>
+        <p>El informe resume los parámetros del IRM y señala las restricciones que debes revisar. La autorización corresponde al Municipio. La pendiente, el subsuelo y las obras cercanas sirven de referencia para tu equipo técnico.</p>
+      </details>
+      <details><summary>¿Cómo cambia la huella al ampliar una casa?<ChevronDown size={19}/></summary>
+        <div className="pa-house-example"><ParcelExample/><button type="button" onClick={onBlueprints} className="pa-text-link">Estudiar la huella de mi plano<ArrowRight size={16}/></button></div>
+      </details>
+      <details><summary>¿Cómo puedo estimar materiales para una remodelación?<ChevronDown size={19}/></summary>
+        <p>En <a href={OBRA_METRICA_URL} target="_blank" rel="noopener noreferrer">Obra Métrica</a> puedes estimar materiales para una habitación o varios ambientes con tus precios o los de tu contratista.</p>
+      </details>
+      <details><summary>¿Qué funciones están en desarrollo?<ChevronDown size={19}/></summary>
+        <p><button className="pa-text-link" onClick={onAnalytics} type="button">Ver la hoja de ruta de analítica predial<ArrowRight size={16}/></button></p>
+      </details>
     </section>
-
-    <section className="po-plan-request" aria-labelledby="po-plan-request-title">
-      <div><p className="po-section-kicker">EMPIEZA CON LO QUE TIENES</p><h2 id="po-plan-request-title">No necesitas tener<br/>todas las respuestas.</h2><p>Para consultar, empieza con tu número de predio. Para estudiar una ampliación, reúne la planta baja, una medida conocida y el IRM de esa propiedad.</p></div>
-      <div className="po-faqs"><details className="po-request-details"><summary>¿Puedo empezar sin un plano?<Icon name="plus"/></summary><div><p>Sí. Consulta la información municipal con tu número de predio o clave catastral, o explora el mapa para ubicar el terreno. Los planos hacen falta cuando quieras medir la huella o estudiar una ampliación.</p></div></details>
-        <details className="po-request-details"><summary>¿Cómo consigo o preparo mis planos?<Icon name="plus"/></summary><div><p>Consulta los archivos de la propiedad o pide la última revisión a su arquitecto. Tú o tu representante pueden revisar qué documentos conserva el archivo municipal.</p><a className="po-request-link" href="https://pam.quito.gob.ec/MDMQ_Tramites/Operativas/FrmFichaTramite?codtt=240" target="_blank" rel="noopener noreferrer">Consultar requisitos oficiales de copias documentales</a><p>Usa un PDF, DXF o DWG autorizado, o un ZIP para varios dibujos. Los PDF vectoriales y la geometría CAD compatible permiten seleccionar contornos. Un escaneo puede requerir un archivo vectorial alternativo.</p><p>Verifica que el plano coincida con la construcción actual, especialmente si hubo ampliaciones posteriores.</p></div></details>
-        <details className="po-request-details"><summary>¿Puedo compartir los resultados?<Icon name="plus"/></summary><div><p>Después de consultar tu predio o revisar un plano, elige «Crear informe de hallazgos» para añadir tus observaciones y guardar un PDF. El informe conserva la diferencia entre los datos consultados y las conclusiones de una revisión preliminar.</p></div></details>
-      </div>
-    </section>
-
-    <section className="po-companion" aria-labelledby="po-companion-title"><div className="po-companion-mark" aria-hidden="true"><Icon name="ruler"/></div><div><p className="po-section-kicker">DEL PREDIO A LOS MATERIALES</p><h2 id="po-companion-title">¿Tu siguiente paso es cotizar?</h2><p>Con Obra Métrica puedes estimar materiales para una habitación o varios ambientes. Una herramienta para propietarios, contratistas y equipos de presupuestos, con tus propios precios.</p></div><a className="po-button po-button-secondary" href={OBRA_METRICA_URL} target="_blank" rel="noopener noreferrer">Abrir Obra Métrica</a></section>
-
-    <section className="po-final-cta" aria-labelledby="po-final-title"><span className="po-final-symbol" aria-hidden="true"><Icon name="home"/></span><h2 id="po-final-title">Tu predio tiene una historia.<br/><span>Conoce sus posibilidades.</span></h2><button type="button" className="po-button po-button-primary" onClick={onConsult}>Consultar mi predio</button><button type="button" className="po-roadmap-link" onClick={onAnalytics}>Ver la hoja de ruta de analítica predial</button></section>
   </section>;
 }

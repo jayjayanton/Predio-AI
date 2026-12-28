@@ -2,6 +2,10 @@
 
 **Preliminary parcel and expansion feasibility in the Distrito Metropolitano de Quito.**
 
+[Cómo funciona](https://jayjayanton.github.io/Predio-AI/#guia) · [Analizar un IRM](https://jayjayanton.github.io/Predio-AI/#territorio) · [Fuentes y metodología territorial](docs/SITE_FEASIBILITY.md)
+
+En **Inicio**, pulsa **Ver ejemplo** para explorar el predio 247315 sin subir archivos. Para analizar otro terreno, entra en **Analizar IRM**, elige el tipo de proyecto y selecciona los PDF. La consulta se inicia automáticamente. Descarga el informe antes de cerrar o recargar la pestaña. Puedes abrir **Cómo funciona** durante la consulta.
+
 PredioAI helps Quito homeowners and individual property owners understand their lot. Enter a parcel number in **Mi predio**, or find the lot on the map, to see its recorded land area, construction area and available municipal information. You can start without a drawing or CAD experience. If you are considering an extension, an independent architect or small local practice can help you place its footprint on the lot and review the applicable planning information.
 
 For a kitchen extension, PredioAI helps answer how much of the lot the addition would occupy and whether it reaches a reviewed setback. Once you choose a floor finish, you need to know how many square metres of tile to order. That room-by-room measurement and materials workflow is the focus of Obra Métrica. Its intended users range from an individual planning one room or an independent contractor pricing a job to an estimating team in a larger construction firm. [Open Obra Métrica](https://jayjayanton.github.io/ObraMetrica/).
@@ -17,25 +21,27 @@ The interface is in Spanish and the initial municipal-data scope is Quito's Dist
 | Entry | What you can do |
 | --- | --- |
 | Inicio (`#inicio`) | Choose how to begin a parcel study and see where Obra Métrica fits |
+| Analizar IRM (`#territorio`) | Run a preliminary study of up to five IRMs and download the individual reports or a combined PDF |
+| Cómo funciona (`#guia`) | Get step-by-step instructions for each task and check the municipal source links |
 | Mi predio (`#predio`) | Look up a known predio, inspect the cadastral record and continue to IRM or drawing review |
 | Explorar mapa (`#explorar`) | Locate a parcel, examine mapped records and open its property sheet |
-| Planos y huella (`#planos`) | Open an authorized drawing, confirm scale, inspect contours and place a declared footprint when a matching predio is available |
-| Selección (`#seleccion`) | Keep up to 100 predios locally, import identifiers, compare up to four properties and export the list to CSV |
+| Planos (`#planos`) | Open an authorized drawing, confirm scale, inspect contours and place a declared footprint when a matching predio is available |
+| Guardados (`#seleccion`) | Keep up to 100 predios locally, import identifiers, compare up to four properties and export the list to CSV |
 | Analítica (`#analitica`) | Inspect the roadmap for parcel scoring and segmentation |
 
 Direct links and reloads of `#planos` open the document workspace. Drawing inspection can begin before a predio or IRM is available. After inspection, the drawing stays visible and **Resumen documental** opens on request. Only the user can identify which source contour represents the footprint. The geometry and tallies are preliminary until independently checked.
 
 ### Print a findings report for one property
 
-Select a property in **Mi predio**, or inspect a drawing in **Planos y huella**, then choose **Crear informe de hallazgos**. A homeowner can start with a cadastral record alone. Add observations for the reader, review the figures and outstanding questions, then select **Imprimir / Guardar PDF** and choose a printer or a PDF destination in the browser.
+Select a property in **Mi predio**, or inspect a drawing in **Planos**, then choose **Crear informe de hallazgos**. A homeowner can start with a cadastral record alone. Add observations for the reader, review the figures and outstanding questions, then select **Imprimir / Guardar PDF** and choose a printer or a PDF destination in the browser.
 
 For an extension study, check the difference between the area recorded for the property and the footprint measured from the drawing. Where the study has current IRM or placement evidence, the report identifies the available findings and flags the missing inputs. It is a preliminary record to discuss with the architect. Municipal approval and independent verification follow their own processes.
 
 ## Optional multi-parcel portfolios and sequential IRM review
 
-**Selección** is now a local portfolio of up to **100 predios** rather than a four-column-only shortlist. The existing four-property side-by-side comparison is preserved as an optional subset. Users can import a **text-based PDF containing clearly labelled predio identifiers**, **CSV**, **Word DOCX tables**, or **Excel XLSX worksheets**. For tabular files, users select the sheet/table, header row and predio column, then preview and deselect suggested IDs before adding. A pasted list of one predio number per line is also supported. The example workbook *Impuesto Predial Actualizado 2021.xlsx* has its predio identifiers under the **Cédula Catastral** heading on the second content row; monetary columns must never be interpreted as predio IDs. Import is handled in the browser (PDF.js) and only approved identifiers and non-sensitive workflow markers are persisted. The original PDF, raw text and IRM documents are **not stored**. Scanned PDFs require OCR or manual identifier entry. Legacy binary Word .doc and Excel .xls require conversion to .docx/.xlsx or CSV. No OCR is claimed.
+**Guardados** is now a local portfolio of up to **100 predios** rather than a four-column-only shortlist. The existing four-property side-by-side comparison is preserved as an optional subset. Users can import a **text-based PDF containing clearly labelled predio identifiers**, **CSV**, **Word DOCX tables**, or **Excel XLSX worksheets**. For tabular files, users select the sheet/table, header row and predio column, then preview and deselect suggested IDs before adding. A pasted list of one predio number per line is also supported. The example workbook *Impuesto Predial Actualizado 2021.xlsx* has its predio identifiers under the **Cédula Catastral** heading on the second content row; monetary columns must never be interpreted as predio IDs. Import is handled in the browser (PDF.js) and only approved identifiers and non-sensitive workflow markers are persisted. The original PDF, raw text and IRM documents are **not stored**. Scanned PDFs require OCR or manual identifier entry. Legacy binary Word .doc and Excel .xls require conversion to .docx/.xlsx or CSV. No OCR is claimed.
 
-After importing, the user can click **Completar datos municipales · hasta 10** to perform sequential, user-triggered property lookups for up to ten sparse imported IDs per batch. Only a matching municipal predio number is accepted, and failed lookups stay pending; this does not request IRMs. Each property also has its own **Abrir ficha / IRM** action. Municipal details are queried **one property at a time**, and the official IRM retrieval/CAPTCHA and user upload/review remain individual. Portfolio status is an optional **manual** reviewed/pending marker and must not be confused with automatic verification or storage of an IRM. Imported identifiers are not assumed to be confirmed municipal properties and any unknown cadastral fields remain blank until a consultation. The list can be filtered and exported to CSV; the portfolio is browser-local, not synchronized across devices or firms.
+After importing, the user can click **Completar datos municipales** to perform sequential, user-triggered property lookups for up to ten sparse imported IDs per batch. Only a matching municipal predio number is accepted, and failed lookups stay pending; this does not request IRMs. Each property also has its own **Abrir ficha / IRM** action. Municipal details are queried **one property at a time**, and the official IRM retrieval/CAPTCHA and user upload/review remain individual. Portfolio status is an optional **manual** reviewed/pending marker and must not be confused with automatic verification or storage of an IRM. Imported identifiers are not assumed to be confirmed municipal properties and any unknown cadastral fields remain blank until a consultation. The list can be filtered and exported to CSV; the portfolio is browser-local, not synchronized across devices or firms.
 
 **Privacy and reliability:** A PDF may contain owner names or ID numbers. The importer extracts only clearly labelled numeric predio IDs and, if unambiguously on the same row, a cadastral key. It does not upload the PDF to the backend or persist document text. Review of candidate IDs is required before saving. There is no bulk municipal scraping or automatic bypass of the official IRM portal.
 
@@ -168,7 +174,7 @@ Discovery reuses short-lived, source-specific query snapshots across page sizes 
 
 The property sheet shows cadastral identification, parish, land and construction areas, ownership regime and returned valuation information. It distinguishes an individual **propiedad horizontal (PH)** unit from its shared **lote matriz**. Cadastral valuations and zonal AIVA references are not market appraisals or contractor costs.
 
-**Selección** stores up to 100 sparse descriptive records in the current browser's `localStorage`. Users can import lists, review each predio, compare any four selected records, reopen a property for a fresh lookup and download a UTF-8 CSV. PH attributed area stays separate from parent-lot area.
+**Guardados** stores up to 100 sparse descriptive records in the current browser's `localStorage`. Users can import lists, review each predio, compare any four selected records, reopen a property for a fresh lookup and download a UTF-8 CSV. PH attributed area stays separate from parent-lot area.
 
 This is browser-local storage, not an account, shared team workspace or permanent project database. Uploaded documents and owner details are not included. When storage is unavailable, the selection remains in application memory for the active page session.
 

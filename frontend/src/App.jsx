@@ -16,6 +16,8 @@ import DrawingLocationPanel from './components/DrawingLocationPanel.jsx';
 import FootprintPlanner from './components/FootprintPlanner.jsx';
 import ParcelFindingsReport from './components/ParcelFindingsReport.jsx';
 import ResidentialSimulator from './ResidentialSimulator.jsx';
+import {Navigation, UserGuide, municipalIRM} from './components/Navigation.jsx';
+import {ArrowRight, BookOpen, FileUp, MapPinned, Search, FolderOpen, DraftingCompass} from 'lucide-react';
 import ProductOverview from './components/ProductOverview.jsx';
 import { OBRA_METRICA_URL } from './productLinks.js';
 import SelectionPage from './components/SelectionPage.jsx';
@@ -28,7 +30,7 @@ import { createExampleDrawing } from './exampleDrawing.js';
 import { CADASTRE_SEARCH, createExplorerQueryClient, explorerOrdering, fetchExplorerJson, mergeExplorerFeatures } from './explorerQuery.js';
 import './styles/planning-studio.css';
 
-const ROUTES = { inicio: 'home', explorar: 'explore', predio: 'property', planos: 'blueprints', seleccion: 'selection', analitica: 'analytics', territorio: 'territory' };
+const ROUTES = { inicio: 'home', explorar: 'explore', predio: 'property', planos: 'blueprints', seleccion: 'selection', analitica: 'analytics', territorio: 'territory', guia:'guide' };
 const pageFromHash = () => ROUTES[window.location.hash.slice(1)] || 'home';
 const routeForPage = page => Object.keys(ROUTES).find(key => ROUTES[key] === page) || 'inicio';
 const scrollBehavior = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -98,12 +100,32 @@ const formatArea = (value) =>
 export default function App() {
 
   const [page, setPage] = useState(pageFromHash);
+  const [guideOpen,setGuideOpen]=useState(false);
+  const [studyPhase,setStudyPhase]=useState('idle');
+  const [study,setStudy]=useState({key:0,example:false,file:null});
+  const [visitedStudy,setVisitedStudy]=useState(page==='territory');
+  // Navigation within this tab must not abort polling or resubmit an uploaded IRM.
+  useEffect(()=>{
+    if(page==='territory')setVisitedStudy(true);
+    setGuideOpen(false);
+  },[page]);
+  function launchStudy(file=null,example=false){
+    if(studyPhase==='busy'){navigate('territory');return;}
+    if(studyPhase==='ready'&&!window.confirm('El nuevo análisis reemplazará el informe de esta pestaña. Guarda el PDF antes de continuar. ¿Iniciar el nuevo análisis?'))return;
+    setStudy(previous=>({key:previous.key+1,file,example}));
+    navigate('territory');
+  }
   const [step, setStep] = useState(() => workspaceForPage(pageFromHash()).step);
   const [audience, setAudience] = useState(() => workspaceForPage(pageFromHash()).audience);
   const [savedParcels, setSavedParcels] = useState(() => {
     try { return parseSelection(localStorage.getItem(SELECTION_KEY)); } catch { return []; }
   });
   const [selectionNotice, setSelectionNotice] = useState('');
+  useEffect(() => {
+    if (!selectionNotice) return;
+    const timeout = window.setTimeout(() => setSelectionNotice(''), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [selectionNotice]);
   const [storageAvailable, setStorageAvailable] = useState(true);
   const [slowLookup, setSlowLookup] = useState(false);
   const individualController = React.useRef(null);
@@ -144,7 +166,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const titles = { home: 'Predios y ampliaciones en Quito', explore: 'Explorar predios de Quito', property: 'Mi predio en Quito', blueprints: 'Planos y huella', selection: 'Mi selección', analytics: 'Próxima etapa: analítica', territory: 'Análisis territorial y prefactibilidad' };
+    const titles = { home: 'Consulta de predios y análisis de IRM en Quito', guide: 'Cómo funciona PredioAI', explore: 'Explorar predios de Quito', property: 'Mi predio en Quito', blueprints: 'Planos', selection: 'Predios guardados', analytics: 'Próxima etapa: analítica', territory: 'Análisis de IRM en Quito' };
     document.title = `PredioAI | ${titles[page]}`;
     window.scrollTo({top: 0, behavior: 'auto'});
     document.getElementById('main-content')?.focus({preventScroll: true});
@@ -162,10 +184,10 @@ export default function App() {
       setSelectionNotice(`El predio ${record.n_predio} ya está en tu selección.`); return;
     }
     if (savedParcels.length >= SELECTION_LIMIT) {
-      setSelectionNotice(`Tu cartera tiene ${SELECTION_LIMIT} predios. Quita uno desde Selección para agregar otro.`); return;
+      setSelectionNotice(`Tu cartera tiene ${SELECTION_LIMIT} predios. Quita uno desde Guardados para agregar otro.`); return;
     }
     setSavedParcels(current => [...current, record]);
-    setSelectionNotice(`Predio ${record.n_predio} guardado. Revísalo en Selección.`);
+    setSelectionNotice(`Predio ${record.n_predio} guardado. Revísalo en Guardados.`);
   }
   function importParcels(items) {
     const result = mergeSelection(savedParcels, items);
@@ -1179,47 +1201,29 @@ export default function App() {
   const reportExample = page === 'blueprints' && step === 'project' ? drawingExample : null;
   const reportDrawing = reportExample || inspection?.blueprint || null;
   return (
-    <div className={`shell${page === 'blueprints' ? ' planning-studio' : ''}`}>
+    <div data-page={page} className={`shell${page === 'blueprints' ? ' planning-studio' : ''}`}>
 
       <a className="skip-link" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Ir al contenido</a>
-      <header className="header">
-        <button type="button" className="brand app-header-brand" aria-label="PredioAI · Inicio" onClick={() => navigate('home')}>
-          <span className="brand-mark" aria-hidden="true"><svg width="24" height="26" viewBox="0 0 24 26" fill="none"><path d="M3 7 12 2l9 5v12l-9 5-9-5V7Z" stroke="currentColor" strokeWidth="1.5"/><path d="m3 7 9 5 9-5M12 12v12M7.5 4.5l9 5v12" stroke="currentColor" strokeWidth="1.5"/></svg></span>
-          <span><strong>Predio<span>AI</span></strong></span>
-        </button>
-        <nav className="primary-nav" aria-label="Navegación principal">
-          {[['home','Inicio'],['property','Mi predio'],['explore','Explorar mapa'],['territory','Análisis territorial'],['blueprints','Planos y huella'],['selection','Selección']].map(([key,label]) => <button key={key} type="button" className={page === key ? 'active' : ''} aria-current={page === key ? 'page' : undefined} onClick={() => navigate(key)}>{label}{key === 'selection' && <span className="nav-count">{savedParcels.length}</span>}</button>)}
-        </nav>
-        <div className="header-context"><span className="header-location">Quito, Ecuador</span><button type="button" className="header-open-app" onClick={() => navigate('property')}>Abrir aplicación</button></div>
-      </header>
+      <Navigation {...{page,navigate}} count={savedParcels.length} phase={studyPhase} openGuide={()=>setGuideOpen(true)}/>
+      {guideOpen&&<UserGuide initialTopic={page} onClose={()=>setGuideOpen(false)} onGo={key=>{setGuideOpen(false);navigate(key)}}/>}
 
       <main id="main-content" className="workspace-main" tabIndex={-1}>
-      {page === 'home' && <ProductOverview onExplore={() => navigate('explore')} onConsult={() => navigate('property')} onBlueprints={() => navigate('blueprints')} onAnalytics={() => navigate('analytics')} onTerritory={() => navigate('territory')} />}
-      {page === 'selection' && <SelectionPage records={savedParcels} onExplore={() => navigate('explore')} onOpen={openExplorePredio} onRemove={id => { setSavedParcels(current => current.filter(p => p.n_predio !== id)); setSelectionNotice(`Predio ${id} retirado de la selección.`); }} onImport={importParcels} onIrmReview={setIrmReviewStatus} onEnrich={enrichImportedPredios} loading={loading} error={error} storageAvailable={storageAvailable} />}
-      {page === 'territory' && <SiteFeasibility api={API} initialFile={developerIrm || irmPdf} />}
+      {page==='guide'&&<UserGuide standalone onGo={navigate}/>}
+      {page === 'home' && <ProductOverview phase={studyPhase} onExample={()=>launchStudy(null,true)} onHelp={()=>setGuideOpen(true)} onExplore={() => navigate('explore')} onConsult={() => navigate('property')} onBlueprints={() => navigate('blueprints')} onAnalytics={() => navigate('analytics')} onTerritory={() => navigate('territory')} />}
+      {page === 'selection' && <SelectionPage onTerritory={()=>navigate('territory')} records={savedParcels} onExplore={() => navigate('explore')} onOpen={openExplorePredio} onRemove={id => { setSavedParcels(current => current.filter(p => p.n_predio !== id)); setSelectionNotice(`Predio ${id} retirado de la selección.`); }} onImport={importParcels} onIrmReview={setIrmReviewStatus} onEnrich={enrichImportedPredios} loading={loading} error={error} storageAvailable={storageAvailable} />}
+      {(visitedStudy||page==='territory')&&<div hidden={page!=='territory'} className="pa-study">
+        <SiteFeasibility key={study.key} api={API} initialFile={study.file} initialExample={study.example} onPhaseChange={setStudyPhase}/>
+      </div>}
       {page === 'analytics' && <AnalyticsRoadmap onExplore={() => navigate('explore')} onSelection={() => navigate('selection')} />}
       {isWorkspace && <>
       {loading && <div className="lookup-progress" role="status">{slowLookup ? 'El servicio está iniciándose o consultando fuentes municipales. La ficha aparecerá al terminar.' : 'Consultando la ficha del predio…'}</div>}
-      <div className="workspace-context-bar">
-        <div className="workspace-breadcrumb"><span>Espacio de trabajo</span><span aria-hidden="true">/</span><strong>{audience === 'explorer' ? 'Explorar predios' : properties ? `Predio ${properties.n_predio}` : audience === 'remodeler' ? 'Planos y huella' : 'Ficha predial'}</strong></div>
-        <span className="workspace-stage">{audience === 'explorer' ? 'Consulta territorial' : audience === 'remodeler' ? 'Estudio de implantación' : 'Información municipal'}</span>
-      </div>
-      {page === 'property' && <div className="workspace-mode-switch" role="group" aria-label="Tipo de revisión">
-        <span>Revisar</span>
-        <button type="button" aria-pressed={audience === 'developer'} className={audience === 'developer' ? 'active' : ''} onClick={() => { setAudience('developer'); setStep('property'); }}>Información urbanística</button>
-        <button type="button" onClick={() => navigate('territory')}>Análisis territorial →</button>
-        <button type="button" onClick={() => navigate('blueprints')}>Estudiar una huella o ampliación →</button>
-      </div>}
-      {page === 'blueprints' && <section className="blueprint-intro" aria-labelledby="footprint-study-title">
-        <div>
-          <h1 id="footprint-study-title">Estudia la huella de tu construcción</h1>
-          <p>Confirma la escala del plano para medir un contorno o dibujar una ampliación. Vincula el predio de Quito para ubicar la propuesta en el mapa y comparar su ocupación y sus retiros con el IRM revisado.</p>
-        </div>
+      {page==='blueprints'&&step==='project'&&<section className="blueprint-intro">
+        <div><h1>Planos y ampliaciones</h1><p>Sube un plano para medir la huella y probar cambios. Puedes vincular el predio y su IRM después.</p></div>
       </section>}
-      {audience !== 'explorer' && <nav className="workflow-nav" aria-label="Etapas del proyecto">
+      {(audience==='remodeler'||(audience==='developer'&&properties)) && <nav className="workflow-nav"  aria-label="Etapas del proyecto">
         {audience === 'developer' ? <>
-          <button type="button" className={step === 'property' ? 'active' : ''} onClick={() => setStep('property')}>1 · Predio</button>
-          <button type="button" className={step === 'project' ? 'active' : ''} disabled={!properties} onClick={() => setStep('project')}>2 · IRM y evaluación</button>
+          <button type="button" className={step === 'property' ? 'active' : ''} onClick={() => setStep('property')}>Ficha del predio</button>
+          <button type="button" className={step === 'project' ? 'active' : ''} disabled={!properties} onClick={() => setStep('project')}>Evaluación urbanística</button>
         </> : <>
           <button type="button" className={step === 'project' ? 'active' : ''} onClick={() => setStep('project')}>1 · Planos y actividades</button>
           <button type="button" className={step === 'report' ? 'active' : ''} disabled={!inspection} onClick={() => setStep('report')}>2 · Resumen documental</button>
@@ -1240,7 +1244,7 @@ export default function App() {
       {page === 'blueprints' && step === 'property' && <div className="plan-property-return"><p>Busca el predio al que corresponde el plano. También puedes volver al plano y medirlo antes de vincularlo al catastro.</p><button type="button" className="secondary" onClick={() => setStep('project')}>Continuar con mis planos →</button></div>}
       {audience === 'explorer' && <section id="predio-query-selector" className="development-search-criteria" aria-label="Criterios de exploración de terrenos">
         <div className="gis-search-heading">
-          <div><span className="eyebrow">BÚSQUEDA TERRITORIAL</span><h1>Encuentra el predio que estás buscando.</h1></div>
+          <div><h1>Explorar el mapa</h1></div>
           <button type="button" className="secondary gis-edit-search" aria-expanded={exploreSearchOpen}
             onClick={()=>setExploreSearchOpen(open=>!open)}>{exploreSearchOpen?'Ocultar criterios':'Editar búsqueda'}</button>
         </div>
@@ -1254,11 +1258,11 @@ export default function App() {
           ].filter(Boolean).length} filtros adicionales</span>
           {exploreCount!==null&&exploreQueryKey===explorationFilterKey&&
             <span>{exploreCount.toLocaleString('es-EC')} predios coincidentes</span>}
-          {exploreQueryKey&&exploreQueryKey!==explorationFilterKey&&<span>Criterios modificados · buscar de nuevo</span>}
+          {exploreQueryKey&&exploreQueryKey!==explorationFilterKey&&<span>Vuelve a buscar para aplicar los cambios</span>}
         </div>}
         {exploreSearchOpen&&<form className="gis-search-form" onSubmit={event => { event.preventDefault(); exploreParcels(0); }}>
-        <p className="note gis-search-intro">Define la superficie y la ubicación. Después, abre una ficha o guarda los predios que quieras comparar.</p>
-        <div className="search-preset-row" role="group" aria-label="Ubicaciones rápidas"><span>Empieza por una zona</span>{[['CUMBAYA','Cumbayá'],['TUMBACO','Tumbaco'],['PUEMBO','Puembo']].map(([value,label]) => <button type="button" key={value} className={searchParishes.length===1&&searchParishes[0]===value?'active':''} aria-pressed={searchParishes.length===1&&searchParishes[0]===value} onClick={() => {setSearchLandClass('all');setSearchParishes([value]);}}>{label}</button>)}<button type="button" onClick={() => {setSearchParishes([]);setSearchLandClass('all');}}>Todo Quito</button></div>
+        <p className="note gis-search-intro">Filtra por superficie y zona. Elige un predio en la lista o el mapa y pulsa «Abrir ficha».</p>
+        <div className="search-preset-row" role="group" aria-label="Ubicaciones rápidas"><span>Zonas frecuentes</span>{[['CUMBAYA','Cumbayá'],['TUMBACO','Tumbaco'],['PUEMBO','Puembo']].map(([value,label]) => <button type="button" key={value} className={searchParishes.length===1&&searchParishes[0]===value?'active':''} aria-pressed={searchParishes.length===1&&searchParishes[0]===value} onClick={() => {setSearchLandClass('all');setSearchParishes([value]);}}>{label}</button>)}<button type="button" onClick={() => {setSearchParishes([]);setSearchLandClass('all');}}>Todo Quito</button></div>
         <div className="development-filter-grid gis-primary-fields">
           <label>Clasificación del suelo
             <select value={searchLandClass} onChange={e=>setSearchLandClass(e.target.value)}>
@@ -1274,7 +1278,7 @@ export default function App() {
             <input type="number" min="1" step="1" value={searchAreaMax} onChange={e=>setSearchAreaMax(e.target.value)} />
           </label>
           <fieldset className="parish-selector">
-            <legend>Parroquias / sectores ({searchParishes.length || 'todas'})</legend>
+            <legend>Parroquias</legend>
             <details><summary>{searchParishes.length === 1 ? [...DMQ_PARISHES.urban,...DMQ_PARISHES.rural].find(([code]) => code === searchParishes[0])?.[1] || searchParishes[0] : searchParishes.length ? `${searchParishes.length} parroquias seleccionadas` : 'Todas las parroquias'}</summary>
               <div className="parish-selector-actions">
                 <button type="button" onClick={()=>setSearchParishes([])} className="parish-action">Deseleccionar todas</button>
@@ -1302,7 +1306,7 @@ export default function App() {
               administrativeZone!=='all',ownershipRegime!=='all'
             ].filter(Boolean).length} activos</span></summary>
             <div className="gis-optional-grid">
-              <label className="gis-ratio-field">Relación construcción / terreno (%) · máximo
+              <label className="gis-ratio-field">Área construida total / terreno (%) · máximo
                 <input type="number" min="0" max="100" step="1" placeholder="Sin límite (0–100)"
                   value={constructionRatioMax} onChange={e=>setConstructionRatioMax(e.target.value)}/>
                 <span className="note">Opcional. Muestre predios con relación construida igual o inferior al porcentaje indicado. Vacío = sin filtro; no equivale a COS.</span>
@@ -1381,20 +1385,12 @@ export default function App() {
             <button type="button" className="panel-collapse-button" aria-expanded={!detailsCollapsed}
               aria-label={detailsCollapsed?'Expandir información del predio':'Contraer información del predio'}
               onClick={()=>setDetailsCollapsed(value=>!value)}>{detailsCollapsed?'›':'‹'}</button>
-            {!detailsCollapsed&&<span>Información del predio</span>}
+            {!detailsCollapsed&&<span>Catastro de Quito</span>}
           </div>
           <div className="sidebar-panel-content">
 
-          <div className="eyebrow">
-            QUITO · ECUADOR
-          </div>
-
-          <h1>Consulta tu predio<br /><em>en Quito.</em></h1>
-
-          <p className="intro">
-            Busca por número de predio o clave catastral para ver su superficie, sus límites en el mapa y su información urbanística.
-          </p>
-
+          <h1>{page==='blueprints'?'Vincular un predio':'Consultar mi predio'}</h1>
+          <p className="intro">Consulta el área y los límites registrados en el catastro municipal.</p>
           {/* PROPERTY SEARCH */}
 
           <form
@@ -1403,7 +1399,7 @@ export default function App() {
           >
 
             <label htmlFor="identifierType">
-              BUSCAR PREDIO POR
+              Buscar por
             </label>
 
             <select
@@ -1456,7 +1452,8 @@ export default function App() {
 
           {properties && <div className="individual-search-actions">
             <button type="button" className="primary-action" onClick={() => setStep('project')}>{audience === 'developer' ? 'Consultar IRM y evaluar →' : 'Iniciar proyecto →'}</button>
-            <button type="button" className="secondary" disabled={savedParcels.some(p => p.n_predio === String(properties.n_predio))} onClick={() => saveParcel(properties)}>{savedParcels.some(p => p.n_predio === String(properties.n_predio)) ? 'Guardado en selección ✓' : 'Guardar en selección +'}</button>
+            <button type="button" className="secondary" disabled={savedParcels.some(p => p.n_predio === String(properties.n_predio))} onClick={() => saveParcel(properties)}>{savedParcels.some(p => p.n_predio === String(properties.n_predio)) ? 'Guardado ✓' : 'Guardar predio'}</button>
+            {page==='property'&&<button type="button" className="secondary" onClick={()=>navigate('blueprints')}>Estudiar una huella o ampliación →</button>}
             <button type="button" className="secondary" onClick={clearIndividualPredioSearch}>Limpiar búsqueda</button>
           </div>}
 
@@ -1469,15 +1466,6 @@ export default function App() {
           )}
 
           {/* INFORMACIÓN CATASTRAL */}
-
-          <div className="section-heading">
-            INFORMACIÓN CATASTRAL
-            <span>
-              {properties
-                ? 'ENCONTRADO'
-                : 'SIN CONSULTA'}
-            </span>
-          </div>
 
           {properties ? (
 
@@ -1626,10 +1614,8 @@ export default function App() {
                   Comment out this entire section to hide the 2024
                   land/construction/total breakdown. No API changes needed.
               */}
-              <div className="ph-details">
-                <div className="section-heading">
-                  AVALÚO CATASTRAL <span>2024</span>
-                </div>
+              <details className="ph-details pa-fold">
+                <summary>Avalúo catastral de 2024</summary>
                 <p className="note">Pulsa cada concepto para ver su explicación. Los conceptos comunales son valores asignados a la unidad por su alícuota, no áreas privadas adicionales.</p>
                 <dl>
                   <dt><ValuationTerm label="Avalúo del terreno" helpKey="avaluo_ter" /></dt>
@@ -1695,7 +1681,7 @@ export default function App() {
                   Avalúos catastrales históricos. El valor por m² de terreno
                   se calcula sobre el área atribuida en propiedad horizontal.
                 </p>
-              </div>
+              </details>
               {/* OPTIONAL CADASTRAL VALUATION — END */}
 
               {/* OPTIONAL AIVA UI — BEGIN
@@ -1704,10 +1690,8 @@ export default function App() {
               */}
               {(properties?._predioai_aiva_2026_usd_m2 != null ||
                 properties?._predioai_aiva_2024_usd_m2 != null) && (
-                <div className="ph-details">
-                  <div className="section-heading">
-                    VALOR REFERENCIAL DEL SUELO <span>AIVA</span>
-                  </div>
+                <details className="ph-details pa-fold">
+                  <summary>Valor del suelo por zona (AIVA)</summary>
                   <dl>
                     <dt>2024–2025 (USD/m²)</dt>
                     <dd>{formatRate(properties._predioai_aiva_2024_usd_m2)}</dd>
@@ -1743,7 +1727,7 @@ export default function App() {
                     mercado ni el avalúo oficial total del inmueble.
                     Consulta por punto; verificar predios que cruzan varias zonas.
                   </p>
-                </div>
+                </details>
               )}
               {/* OPTIONAL AIVA UI — END */}
 
@@ -1762,12 +1746,10 @@ export default function App() {
 
           ) : (
 
-            <div className="empty">
-              Busque por clave catastral o número de predio
-              para consultar los datos municipales
-              y ubicar el lote asociado.
+            <div className="pa-next-options">
+              <button type="button" onClick={()=>navigate('explore')}><MapPinned size={20}/>Buscar por zona en el mapa<ArrowRight size={16}/></button>
+              <button type="button" onClick={()=>navigate('territory')}><FileUp size={20}/>{studyPhase==='busy'?'Ver análisis en curso':studyPhase==='ready'?'Volver a mi informe':'Ya tengo el IRM en PDF'}<ArrowRight size={16}/></button>
             </div>
-
           )}
 
 
@@ -1834,7 +1816,7 @@ export default function App() {
             {exploreSelected && <section className="selection-detail" aria-label="Predio seleccionado">
               <div><span className="eyebrow">PREDIO SELECCIONADO</span><strong>Predio {exploreSelected}</strong><p>{selectedExploreParcel?.parroquia || 'Quito'}{selectedExploreParcel?.area_terre != null ? ` · ${formatArea(Number(selectedExploreParcel.area_terre))} de lote` : ''}</p></div>
               <div className="selection-actions"><button type="button" className="primary-action" disabled={loading} onClick={() => openExplorePredio(exploreSelected)}>{loading ? 'Abriendo ficha…' : 'Abrir ficha →'}</button>
-              <button type="button" className="secondary" disabled={!selectedExploreParcel || savedParcels.some(p => p.n_predio === exploreSelected)} onClick={() => saveParcel(selectedExploreParcel)}>{savedParcels.some(p => p.n_predio === exploreSelected) ? 'Guardado en selección ✓' : 'Guardar en selección +'}</button></div>
+              <button type="button" className="secondary" disabled={!selectedExploreParcel || savedParcels.some(p => p.n_predio === exploreSelected)} onClick={() => saveParcel(selectedExploreParcel)}>{savedParcels.some(p => p.n_predio === exploreSelected) ? 'Guardado ✓' : 'Guardar predio'}</button></div>
             </section>}
             {exploreResults.length>0 ? <>
           <div className="predio-reel-heading">
@@ -1942,9 +1924,9 @@ export default function App() {
               onClick={()=>exploreParcels(exploreOffset+explorePageSize)}>Siguientes {explorePageSize}</button>
           </nav>
             </> : <div className="predio-reel-empty explorer-empty" role="status">
-              <span className="empty-map-symbol" aria-hidden="true">▧</span>
-              <strong>{exploreBusy ? 'Buscando coincidencias…' : exploreError ? 'La búsqueda no pudo completarse' : exploreCount === 0 ? 'No encontramos coincidencias' : 'El territorio, a tu alcance.'}</strong>
-              <p>{exploreBusy ? 'Consultando atributos y límites catastrales. Puedes seguir explorando el mapa.' : exploreError ? 'Tus criterios se conservan. Pulsa Buscar predios para intentarlo de nuevo.' : exploreCount === 0 ? 'Amplía el rango de superficie o quita algún filtro para explorar más alternativas.' : 'Define tus criterios y busca. Aquí verás los predios para revisar su ficha o agregarlos a tu selección.'}</p>
+              <Search size={28} aria-hidden="true"/>
+              <strong>{exploreBusy ? 'Buscando coincidencias…' : exploreError ? 'La búsqueda no pudo completarse' : exploreCount === 0 ? 'No encontramos coincidencias' : 'Resultados de búsqueda'}</strong>
+              <p>{exploreBusy ? 'Consultando atributos y límites catastrales. Puedes seguir explorando el mapa.' : exploreError ? 'Tus criterios se conservan. Pulsa Buscar predios para intentarlo de nuevo.' : exploreCount === 0 ? 'Amplía el rango de superficie o quita algún filtro para explorar más alternativas.' : 'Elige una zona y pulsa Buscar predios para ver las coincidencias aquí.'}</p>
               {exploreCount === 0 && <button type="button" className="secondary" onClick={() => {setExploreSearchOpen(true); document.getElementById('predio-query-selector')?.scrollIntoView({behavior:scrollBehavior()});}}>Ajustar criterios</button>}
             </div>}
             </div>
@@ -1959,19 +1941,19 @@ export default function App() {
       {step === 'project' && properties && audience === 'developer' && (
         <section className="workspace-page planning-workspace">
           <div className="workspace-heading"><div>
-            <span className="eyebrow">NUEVA CONSTRUCCIÓN · PASO 2</span>
+
             <h1>Evaluación preliminar · Predio {properties.n_predio || identifier}</h1>
-            <p>Seleccione si desea construir en un predio individual o evaluar un terreno para desarrollar varios lotes.</p>
+            <p>Revisa las condiciones del IRM junto con el catastro. Para obtener mapas, obras cercanas y el PDF territorial, usa Analizar IRM.</p>
           </div></div>
           <section className="property">
-            <h2>¿Qué tipo de terreno desea evaluar?</h2>
+            <h2>¿Qué quieres evaluar?</h2>
             <div className="audience-options" role="group" aria-label="Objetivo del terreno">
               <button type="button" className={landGoal === 'individual' ? 'active' : ''} aria-pressed={landGoal === 'individual'}
                 onClick={() => {setLandGoal('individual');setDevelopmentType('single');}}>Predio individual / vivienda propia</button>
               <button type="button" className={landGoal === 'develop' ? 'active' : ''} aria-pressed={landGoal === 'develop'}
                 onClick={() => {setLandGoal('develop');setDevelopmentType('multiple');}}>Desarrollar terreno / varios lotes</button>
             </div>
-            <h3>Datos del catastro municipal</h3>
+            <details className="pa-fold"><summary>Consultar datos del catastro municipal</summary>
             <dl>
               <dt>Régimen de propiedad</dt><dd>{lotProfile.ownership}</dd>
               <dt>Estado del lote (catastro)</dt><dd>{lotProfile.status}</dd>
@@ -1992,28 +1974,31 @@ export default function App() {
             {existingConstruction && <p className="note">Existe superficie de construcción registrada en el catastro. Esto no confirma la fecha de construcción ni la existencia de una licencia municipal.</p>}
             <p className="note">{isPH ? 'El predio corresponde a propiedad horizontal: el área del lote matriz no representa un terreno independiente disponible para subdivisión.' : 'El registro catastral no confirma por sí solo si el lote es independiente, está vacío o admite subdivisión.'}</p>
             <p className="note">Estos datos describen el predio existente. La posibilidad de construir viviendas, edificios o fraccionar el terreno depende del IRM y de la normativa aplicable.</p>
-          </section>
+          </details></section>
           <section className="property developer-irm-panel">
-            <h2>Consulta del IRM</h2>
-            <p>Número de predio: <strong>{properties.n_predio || 'No disponible'}</strong></p>
+            <h2>Revisar el IRM del predio</h2>
+            <details className="pa-fold"><summary>Obtener el IRM en el portal municipal</summary>
             <div className="irm-number-row">
               <input aria-label="Número de predio para IRM" readOnly value={String(properties.n_predio || '')} onFocus={event => event.target.select()} />
               <button type="button" className="secondary" onClick={copyIrmPredio}>Copiar número</button>
             </div>
             {irmCopyStatus && <p role="status" className="note">{irmCopyStatus}</p>}
-            <button type="button" className="secondary" disabled={irmBridgeBusy} onClick={startIrmDesktop}>{irmBridgeBusy ? 'Conectando…' : 'Consulta asistida en escritorio'}</button>
-            <a className="irm-open-link" href={IRM_DESKTOP_URL} target="_blank" rel="noopener noreferrer">Abrir navegador local del asistente ↗</a>
-                    <a className="irm-open-link" href="https://pam.quito.gob.ec/mdmq_web_irm/irm/buscarPredio.jsf" target="_blank" rel="noopener noreferrer">Abrir consulta IRM oficial ↗</a>
-            <p className="note">Complete el CAPTCHA manualmente. La consulta asistida se ejecuta localmente con Docker Desktop; no requiere instalar Python ni Playwright. Si no está disponible, utilice el enlace oficial y pegue el número manualmente.</p>
-            <details><summary>Consulta asistida desde computadora</summary>
-              <p>El contenedor local abre el portal y espera la verificación manual. El PDF se guarda en Descargas.</p>
-              <a href="https://github.com/jayjayanton/Predio-AI/blob/main/automation/README.md" target="_blank" rel="noopener noreferrer">Instrucciones de Playwright ↗</a>
-            </details>
+            <a className="irm-open-link" href={municipalIRM} target="_blank" rel="noopener noreferrer">Abrir portal municipal de IRM ↗</a>
+            <p className="note">Pega el número del predio, completa la verificación y guarda el informe como PDF.</p>
+            <details><summary>Consulta asistida en computadora</summary>
+              <p>Para usar el asistente, inicia el contenedor local de Docker Desktop y completa la verificación en el navegador que se abre.</p>
+              <button type="button" className="secondary" disabled={irmBridgeBusy} onClick={startIrmDesktop}>{irmBridgeBusy ? 'Conectando…' : 'Consulta asistida en escritorio'}</button>
+              <a className="irm-open-link" href={IRM_DESKTOP_URL} target="_blank" rel="noopener noreferrer">Abrir navegador local del asistente ↗</a>
+              <a href="https://github.com/jayjayanton/Predio-AI/blob/main/automation/README.md" target="_blank" rel="noopener noreferrer">Instrucciones de instalación ↗</a>
+            </details></details>
             <label htmlFor="developer-irm-upload"><strong>Adjuntar IRM obtenido (PDF)</strong></label>
             <input id="developer-irm-upload" type="file" accept=".pdf,application/pdf" onChange={event => uploadDeveloperIrm(event.target.files?.[0] || null)} />
             {irmExtracting && <p role="status">Extrayendo parámetros del IRM…</p>}
             {irmExtractError && <p role="alert" className="error">{irmExtractError}</p>}
             {developerIrm && <p role="status">Archivo seleccionado: {developerIrm.name}</p>}
+            {developerIrm&&!irmExtracting&&!irmExtractError&&<button type="button" className="pa-action" onClick={()=>launchStudy(developerIrm)}>
+              {studyPhase==='busy'?'Ver análisis en curso':'Analizar este IRM para departamentos'}<ArrowRight size={16}/>
+            </button>}
 
 
           <p className="note">El IRM se contrasta con la zonificación PUGS para contextualizar qué tipos de construcción pueden permitirse en el área. La compatibilidad normativa y la factibilidad del predio se evalúan por separado.</p>
@@ -2155,6 +2140,7 @@ export default function App() {
                 <p className="note">{item.note}</p>
               </div>)}
             </div>}
+              <details className="pa-fold"><summary>Consultar el glosario de usos y códigos del PUGS</summary>
               <section className="zoning-buildability" aria-label="Simbología PUGS">
                 <h3>Simbología y códigos PUGS</h3>
                 <p className="note">Glosario de referencia del PUGS de Quito. Los códigos siguientes no significan que todos estos usos estén asignados al predio. La asignación efectiva consta arriba en «Uso de suelo general y específico (IRM)».</p>
@@ -2195,6 +2181,7 @@ export default function App() {
                 <p className="note">Estas denominaciones no autorizan por sí solas un número de viviendas. Deben contrastarse con el área mínima, la asignación territorial y los requisitos municipales. No se presume que VU, VB y VM sean todos los sufijos posibles.</p>
                 <p className="note">Referencia normativa: <a href="https://habitat.quito.gob.ec/wp-content/uploads/2025/07/ORD-003-2024-PMDOT-PUGS.pdf" target="_blank" rel="noopener noreferrer">Ordenanza PMDOT-PUGS 003-2024</a>.</p>
               </section>
+              </details>
               <ResidentialSimulator
                 area={irmValues.area}
                 minLot={irmValues.minLot}
@@ -2252,7 +2239,7 @@ export default function App() {
 
 
 
-          {developerIrm && <p className="note">El estudio conserva el predio seleccionado. Si quieres comparar la huella con este IRM, vuelve a adjuntar el PDF en «Planos y huella».</p>}
+          {developerIrm && <p className="note">El estudio conserva el predio seleccionado. Si quieres comparar la huella con este IRM, vuelve a adjuntar el PDF en «Planos».</p>}
           <div className="report-actions">
             <button type="button" className="primary-action" onClick={() => navigate('blueprints')}>Estudiar una ampliación en este predio →</button>
             <button type="button" className="secondary" onClick={() => setStep('property')}>← Volver al predio</button>
@@ -2261,9 +2248,9 @@ export default function App() {
       )}
       {step === 'project' && audience === 'remodeler' && (
         <section className="workspace-page">
-          <div className="workspace-heading"><div><span className="eyebrow">PASO 1 · PLANOS Y ACTIVIDADES</span><h2>{properties ? `Planos del predio ${properties.n_predio}` : 'Plano de la construcción'}</h2><p className="note">{properties ? 'Adjunta un plano que corresponda a este predio.' : 'Puedes empezar con un plano aunque todavía no tengas el número de predio o el IRM.'}</p></div><button type="button" className="secondary" onClick={() => setStep('property')}>{properties ? 'Ver predio vinculado' : 'Vincular predio'}</button></div>
-          <div className="inspection-result-header">
-            <p>Prueba con un plano ficticio. Selecciona su contorno para medir la huella de la vivienda.</p>
+          {properties&&<p className="pa-linked"><MapPinned size={18}/>Predio vinculado {properties.n_predio} · {properties.parroquia}</p>}
+          {!drawingExample&&<div className="inspection-result-header pa-example-band">
+            <p><DraftingCompass size={19}/>¿Quieres practicar antes de subir tu plano?</p>
             <button type="button" className="secondary" onClick={() => {
               inspectionController.current?.abort();
               inspectionRunId.current++;
@@ -2274,11 +2261,11 @@ export default function App() {
               setProjectSetupOpen(false);
               requestAnimationFrame(() => document.getElementById('drawing-workspace')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }));
             }}>Ver plano de ejemplo</button>
-          </div>
+          </div>}
           <div className="project-layout">
             <section className={`project-controls${projectSetupOpen ? ' is-open' : ''}`}>
               <button type="button" className="project-intake-toggle" aria-expanded={projectSetupOpen} aria-controls="project-intake-content" onClick={() => setProjectSetupOpen(open => !open)}>
-                <span className="project-intake-icon" aria-hidden="true">01</span><span><strong>Documentos y actividades</strong><small>{pdf ? pdf.name : drawingExample ? 'Vivienda ficticia · modo de ejemplo' : 'Prepara tu espacio de trabajo'}{irmPdf ? ' · IRM seleccionado' : ' · IRM pendiente'}</small></span><span className="project-intake-action">{projectSetupOpen ? 'Ocultar' : 'Editar'} <span aria-hidden="true">{projectSetupOpen ? '−' : '+'}</span></span>
+                <FolderOpen size={23} aria-hidden="true"/><span><strong>Documentos y actividades</strong><small>{pdf ? pdf.name : drawingExample ? 'Vivienda ficticia · modo de ejemplo' : ''}{irmPdf ? ' · IRM seleccionado' : ''}</small></span><span className="project-intake-action">{projectSetupOpen ? 'Ocultar' : 'Editar'} <span aria-hidden="true">{projectSetupOpen ? '−' : '+'}</span></span>
               </button>
               <div id="project-intake-content" hidden={!projectSetupOpen}>
                             {/* OPTIONAL DOCUMENTS & PDF SECTION — BEGIN
@@ -2287,8 +2274,7 @@ export default function App() {
               */}
               <div className="project-setup-card">
                 <div className="project-setup-grid"><div className="project-activity-fields">
-                <div className="section-heading">TU PROYECTO <span>Estudio preliminar</span></div>
-                <p className="note">Indica la intervención que estudiarás en el plano.</p>
+                <h3>Tu proyecto</h3>
 
                 {/* OPTIONAL WORK TYPE CONTROLS — BEGIN */}
                 <label htmlFor="building-type"><strong>Tipo de inmueble</strong></label>
@@ -2310,7 +2296,7 @@ export default function App() {
                   </optgroup>
                 </select>
                 <fieldset className="project-activities">
-                  <legend><strong>Actividades específicas (puede seleccionar varias)</strong></legend>
+                  <legend><strong>¿Qué quieres hacer?</strong></legend>
                   {WORK_ACTIVITIES[workType].map(([id, label]) => (
                     <label key={id}>
                       <input type="checkbox" checked={activities.includes(id)}
@@ -2336,6 +2322,7 @@ export default function App() {
                 {/* OPTIONAL WORK TYPE CONTROLS — END */}
                 </div><div className="project-document-fields">
 
+                <h3>Archivos</h3>
                 {irmRequired && (
                 <details className="irm-guide" aria-label="Documentos para el análisis">
                   <summary>Cómo obtener el IRM para revisar la propuesta</summary>
@@ -2356,7 +2343,7 @@ export default function App() {
                     </div>
                     {!properties && <p className="note">Vincula un predio para copiar su número, o consulta el portal oficial con el identificador que ya tengas.</p>}
                     <a className="irm-open-link"
-                      href="https://pam.quito.gob.ec/mdmq_web_irm/irm/buscarPredio.jsf"
+                      href={municipalIRM}
                       target="_blank" rel="noopener noreferrer">Abrir consulta IRM oficial ↗</a>
                     {irmCopyStatus && <p className="note" role="status">{irmCopyStatus}</p>}
                     <p className="note">El CAPTCHA se completa manualmente en el portal municipal.</p>
@@ -2383,25 +2370,25 @@ export default function App() {
                 )}
 
                 <div className="document-upload">
-                  <label htmlFor="blueprint-upload"><strong>1. Adjuntar plano o proyecto (PDF, DXF, DWG o ZIP) · requerido</strong></label>
+                  <label htmlFor="blueprint-upload"><strong>Plano o proyecto</strong></label>
                   <input key={`blueprint-${documentInputVersion}`} id="blueprint-upload" className="file-input"
                     type="file"
                     onChange={(event) => selectDocument(event, 'blueprint')}
                   />
                   {pdf && <p className="note">{isProjectPackage(pdf) ? 'Paquete seleccionado' : 'Plano seleccionado'}: {pdf.name}</p>}
-                  <p className="note">PDF, DXF o DWG · máximo 15 MB. ZIP · máximo 30 MB, hasta 100 dibujos y 15 MB por dibujo. Conserva las carpetas del proyecto: podrás buscar y abrir cada archivo por su ruta.</p>
+                  <p className="note">PDF, DXF o DWG de hasta 15 MB. ZIP de hasta 30 MB con un máximo de 100 dibujos de 15 MB cada uno.</p>
                   <details className="upload-guidance"><summary>Formatos y ayuda para cargar archivos</summary><p className="note">El DWG se convierte en el servidor para inspeccionar la geometría compatible; la vista puede ser parcial. Para medir un PDF, usa un archivo con trazos vectoriales seleccionables. Una página compuesta solo por una imagen sirve como referencia documental.</p>
                   <p className="note">En iPhone: pulsa «Elegir archivo» y luego «Explorar» para buscar el DWG o ZIP en Archivos. Si lo tienes en otra aplicación, guárdalo primero en Archivos. El selector muestra todos los archivos para evitar que iOS oculte los DWG; PredioAI valida el formato después de seleccionarlo.</p></details>
                 </div>
 
                 <div className="document-upload">
-                  <label htmlFor="irm-upload"><strong>2. Adjuntar IRM oficial (PDF) · opcional para visualizar</strong></label>
+                  <label htmlFor="irm-upload"><strong>IRM en PDF · opcional para medir</strong></label>
                   <input key={`irm-${documentInputVersion}`} id="irm-upload" className="file-input"
                     type="file" accept="application/pdf,.pdf"
                     onChange={(event) => selectDocument(event, 'irm')}
                   />
                   {irmPdf && <p className="note">IRM seleccionado: {irmPdf.name}</p>}
-                  <p className="note">Añádelo cuando tengas el IRM de esta propiedad. Sus parámetros y su relación con el plano deben revisarse.</p>
+                  {irmPdf&&<button type="button" className="pa-text-link" onClick={()=>launchStudy(irmPdf)}>{studyPhase==='busy'?'Ver análisis en curso':'Analizar este IRM para departamentos'} <ArrowRight size={15}/></button>}
                   {irmPending && <button type="button" className="secondary" disabled={attachingIrm} onClick={attachIrmToDrawing}>{attachingIrm ? 'Leyendo IRM…' : 'Incorporar IRM al plano actual'}</button>}
                   {irmAttachNotice && <p className="note" role="status">{irmAttachNotice}</p>}
                 </div>
@@ -2453,7 +2440,7 @@ export default function App() {
               {/* OPTIONAL DOCUMENTS & PDF SECTION — END */}
               </div>
             </section>
-            <section id="drawing-workspace" className="drawing-workspace" aria-label="Área de trabajo de planos">
+            <section hidden={!drawingExample&&!inspection&&!activePackage} id="drawing-workspace" className="drawing-workspace" aria-label="Área de trabajo de planos">
               <div className="section-heading">ESPACIO DE PLANOS <span>GEOMETRÍA SIN VERIFICAR</span></div>
               {activePackage && !drawingExample && <ProjectPackagePanel manifest={activePackage}
                 openedEntry={!selectedDocumentError ? inspection?.blueprint?.package?.selected_entry : null}
@@ -2461,7 +2448,7 @@ export default function App() {
                 canOpen={Boolean(pdf && activities.length)}
                 onOpen={entry => inspect(entry)} />}
               {activePackage && inspectionError && <p className="error" role="alert">{inspectionError} Puedes volver a intentarlo o abrir otro dibujo del paquete.</p>}
-              {drawingExample ? <div className="inspection-result-header"><p role="status"><strong>Ejemplo interactivo · vivienda ficticia.</strong> Aplica centímetros en Medidas. Selecciona «Huella de ejemplo» para preparar la implantación. «Área de ejemplo» mide 4,42 × 2,44 m. Este ejemplo no tiene predio ni IRM asociado.</p><button type="button" className="secondary" onClick={() => setDrawingExample(null)}>{inspection ? 'Volver a mi plano' : 'Cerrar ejemplo'}</button></div>
+              {drawingExample ? <div className="inspection-result-header"><p role="status"><strong>Ejemplo interactivo · vivienda ficticia.</strong> Aplica centímetros en Medidas. Selecciona «Huella de ejemplo» para preparar la implantación. «Área de ejemplo» mide 4,42 × 2,44 m. Este ejemplo no tiene predio ni IRM asociado.</p><button type="button" className="secondary" onClick={() => {setDrawingExample(null);if(!inspection)setProjectSetupOpen(true)}}>{inspection ? 'Volver a mi plano' : 'Cerrar ejemplo'}</button></div>
                 : inspection && <div className="inspection-result-header"><p role={selectedDocumentError ? 'alert' : 'status'}><strong>{selectedDocumentError ? 'No se pudo abrir este dibujo.' : blueprintConversion?.title || 'Archivo inspeccionado.'}</strong> {selectedDocumentError || blueprintConversion?.detail || 'Revisa el dibujo y sus capas antes de abrir el resumen.'}</p><button type="button" className="secondary" onClick={() => setStep('report')}>Ver resumen documental →</button></div>}
               {displayedDrawing?.drawing_views?.length
                 ? <BlueprintViewer key={`${displayedDrawing.package?.selected_entry || ''}:${displayedDrawing.filename}`} views={displayedDrawing.drawing_views} cadLayouts={displayedDrawing.cad_layouts || []} documentFormat={displayedDrawing.format} unitsCode={displayedDrawing.units_code} documentName={displayedDrawing.package?.selected_entry || displayedDrawing.filename}
@@ -2533,7 +2520,7 @@ export default function App() {
           <dt>AIVA municipal (valores zonales)</dt>
           <dd>Valores referenciales de suelo por zona, no precios de mercado ni tasaciones comerciales. <a href="https://geoquito.quito.gob.ec/server/rest/services/web_reference_dmc/valoracion_del_suelo/MapServer" target="_blank" rel="noopener noreferrer">Servicio municipal AIVA ↗</a>. La consulta por punto puede ser insuficiente en predios que atraviesan varias zonas.</dd>
           <dt>IRM oficial (archivo proporcionado por el usuario)</dt>
-          <dd><a href="https://pam.quito.gob.ec/mdmq_web_irm/irm/buscarPredio.jsf" target="_blank" rel="noopener noreferrer">Consulta municipal IRM ↗</a>. Los parámetros se extraen como candidatos sin verificar; el PDF no se almacena en el servidor. El IRM no constituye permiso de construcción.</dd>
+          <dd><a href={municipalIRM} target="_blank" rel="noopener noreferrer">Consulta municipal IRM ↗</a>. Los parámetros se extraen como candidatos sin verificar; el PDF no se almacena en el servidor. El IRM no constituye permiso de construcción.</dd>
           <dt>PUGS 2024 (normativa y zonificación)</dt>
           <dd><a href="https://habitat.quito.gob.ec/geovisore" target="_blank" rel="noopener noreferrer">Geovisor oficial ↗</a> · <a href="https://geoquito.quito.gob.ec/server/rest/services/web_reference_dmot/plan_de_uso_y_gestion_del_suelo_2024/MapServer/60" target="_blank" rel="noopener noreferrer">Capa de uso de suelo y edificabilidad, ID 60 ↗</a>. La consulta espacial por intersección del polígono es experimental; no determina por sí sola permisos ni superficies por zona.</dd>
           <dt>Análisis y cálculos de PredioAI</dt>
@@ -2549,7 +2536,11 @@ export default function App() {
 
       {/* FOOTER */}
 
-      <footer className="app-footer"><span><strong>PredioAI</strong> · Análisis predial y estudios de ampliación.</span><span>Quito · Versión piloto · Fuentes municipales identificadas</span></footer>
+      <footer className="pa-footer">
+        <span>PredioAI · Quito, Ecuador</span>
+        <span>Evaluación preliminar sujeta a verificación municipal.</span>
+        <a href="#guia"><BookOpen size={16} aria-hidden="true"/>Guía de uso</a>
+      </footer>
 
     </div>
   );

@@ -209,7 +209,7 @@ function VisibleParcels({enabled,criteria,highlightMatches,queryActive=false}) {
           publish(bounds,'Consulta terminada'+(coverage.limited||result.limited?' · cobertura parcial; acerque el mapa':'')+' · catastro 2026');
         }catch(error){
           if(error.name==='AbortError'||request!==seq)return;
-          publish(bounds,'Error catastral: '+String(error.message||'Red').slice(0,85));
+          publish(bounds,'No se cargaron todos los límites. Mueve el mapa para volver a intentarlo.');
         }
       },300);
     };
@@ -441,7 +441,7 @@ export default function ParcelMap({ data, criteria, searchResults, selectedSearc
         </button>
 
         <button type="button" className={basemap === 'osm' ? 'active' : ''}
-          aria-pressed={basemap === 'osm'} onClick={() => setBasemap('osm')}>OSM</button>
+          aria-pressed={basemap === 'osm'} onClick={() => setBasemap('osm')} title="OpenStreetMap">OSM</button>
         <button
           type="button"
           className={basemap === 'topographic' ? 'active' : ''}
@@ -463,7 +463,7 @@ export default function ParcelMap({ data, criteria, searchResults, selectedSearc
 
       <label className="parcel-layer-toggle" style={{display:'flex',alignItems:'center',gap:6,margin:'8px 0',fontSize:13}}>
         <input type="checkbox" checked={showNearbyParcels} onChange={e=>setShowNearbyParcels(e.target.checked)}/>
-        Predios catastrales cercanos (zoom 16+)
+        Mostrar predios cercanos
       </label>
       {criteria&&<label className="parcel-layer-toggle" style={{display:'flex',alignItems:'center',gap:6,margin:'8px 0',fontSize:13}}>
         <input type="checkbox" checked={highlightMatches} onChange={e=>setHighlightMatches(e.target.checked)}/>
@@ -473,7 +473,7 @@ export default function ParcelMap({ data, criteria, searchResults, selectedSearc
 
       <div className="parcel-color-legend" aria-label="Leyenda de selección de predios">
         <span><i style={{background:COLORS.nearby}}/>Predios cercanos</span>
-        <span><i style={{background:COLORS.searched}}/>Resultados GIS</span>
+        <span><i style={{background:COLORS.searched}}/>Resultados</span>
         <span><i style={{background:COLORS.selected}}/>Seleccionado</span>
       </div>
       <MapContainer

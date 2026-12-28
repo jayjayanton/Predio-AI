@@ -124,33 +124,69 @@ test('clearing discovery cancels overview and PUGS and ignores late responses',a
   assert.equal(container.querySelector('.advanced-pugs-filter'),null);
 });
 
-test('a homeowner can start with a parcel identifier and reach the lookup, map or footprint study', async () => {
+test('home offers the IRM report and direct alternatives for a parcel, map or drawing', async () => {
   await click('Inicio');
   const home = container.querySelector('.product-overview');
-  const primary = home.querySelector('.po-button-primary');
-  const hero = primary.closest('section');
-  const lookupCopy = hero.querySelector('.po-hero-description').textContent;
-  assert.match(lookupCopy, /propietari[oa]|(?:tu|una) (?:casa|vivienda)|tu hogar/i);
-  assert.match(lookupCopy, /número de predio|clave catastral/i);
-  assert.match(lookupCopy, /sin (?:un )?plano|no (?:tengas|tienes|necesitas) planos/i);
-  assert.match(hero.querySelector('.po-hero-footnote').textContent, /arquitect[oa] independiente|estudio pequeño/i);
-  assert.match(primary.textContent, /consultar.*predio/i);
   assert.match(home.querySelector('h1').textContent, /predio/i);
+  assert.match(home.querySelector('.pa-welcome').textContent, /Regulación Metropolitana.*PDF/);
+  assert.ok(home.querySelector('.pa-hero a[href*="pam.quito.gob.ec"]'));
+  assert.match(home.querySelector('.pa-example').textContent, /ejemplo/i);
   assert.match(home.textContent, /Quito/);
-  assert.match(home.textContent, /IRM/);
+  assert.match(home.textContent, /sin planos/i);
   assert.match(home.textContent, /preliminar/i);
-  await act(async () => primary.click());
-  assert.equal(window.location.hash, '#predio');
-  assert.ok(container.querySelector('#predio'), 'parcel lookup is ready');
+  assert.match(home.querySelector('.pa-shortcuts').textContent, /número de predio o clave catastral/i);
+  await click('Analizar mi IRM');
+  assert.equal(window.location.hash, '#territorio');
+  assert.ok(container.querySelector('#sf-irm').multiple);
   for (const [label, route] of [
+    ['Consultar mi predio', '#predio'],
     ['Explorar el mapa', '#explorar'],
-    ['Estudiar la huella de mi plano', '#planos'],
-    ['Ver la hoja de ruta de analítica predial', '#analitica'],
+    ['Revisar un plano', '#planos'],
   ]) {
     await click('Inicio');
-    await click(label);
+    const action = container.querySelector('.pa-shortcut[aria-label="'+label+'"]');
+    await act(async()=>action.click());
     assert.equal(window.location.hash, route);
+    if(route==='#predio')assert.ok(container.querySelector('#predio'), 'parcel lookup is ready');
   }
+  await click('Inicio');
+  await click('Ver la hoja de ruta de analítica predial');
+  assert.equal(window.location.hash, '#analitica');
+});
+
+test('the guide opens on the current task and the IRM session survives in-app navigation',async()=>{
+  await click('Cómo funciona');
+  const guide = container.querySelector('dialog[open]');
+  assert.equal(guide.querySelector('select').value,'explore');
+  await setSelect(guide.querySelector('select'),'territory');
+  assert.equal(guide.querySelectorAll('ol li').length,3);
+  assert.match(guide.textContent,/Atlas Quito/);
+  await click('Ir al análisis de IRM');
+  assert.equal(window.location.hash,'#territorio');
+  assert.equal(container.querySelector('dialog'),null);
+  const intake=container.querySelector('#sf-project');
+  const project=intake.options[1].value;
+  await setSelect(intake,project);
+  await click('Cómo funciona');
+  assert.equal(container.querySelector('dialog select').value,'territory');
+  await act(async()=>container.querySelector('[aria-label="Cerrar guía"]').click());
+  assert.equal(window.location.hash,'#territorio');
+  await click('Inicio');
+  assert.ok(intake.closest('[hidden]'));
+  await click('Analizar IRM');
+  assert.equal(container.querySelector('#sf-project').value,project);
+  assert.ok(!intake.closest('[hidden]'));
+  assert.equal(requests.filter(r=>r.url.includes('site-feasibility/jobs')).length,0);
+});
+
+test('the guide has a shareable route and works without a parcel', async()=>{
+  await act(async()=>{
+    window.history.replaceState(null,'','#guia');
+    window.dispatchEvent(new dom.window.HashChangeEvent('hashchange'));
+  });
+  assert.ok(container.querySelector('.pa-guide-page a[href*="buscarPredio"]'));
+  await click('Ir al análisis de IRM');
+  assert.equal(window.location.hash,'#territorio');
 });
 
 test('the homepage distinguishes the footprint scenario, official plan requests and interior material estimates', async () => {
@@ -165,7 +201,7 @@ test('the homepage distinguishes the footprint scenario, official plan requests 
   assert.match(metrics.textContent, /300 m²/);
   await click('Actual');
   assert.match(metrics.textContent, /80 m²/);
-  const request = home.querySelector('details a[href*="pam.quito.gob.ec"]');
+  const request = home.querySelector('details a[href*="codtt=240"]');
   assert.equal(new URL(request.href).searchParams.get('codtt'), '240');
   assert.match(request.closest('details').textContent, /representante/);
   const handoff = [...home.querySelectorAll('a')].find(link => /Obra Métrica/i.test(link.textContent));

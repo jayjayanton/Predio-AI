@@ -1,0 +1,229 @@
+/* Shared app shell, task shortcuts and help */
+:root {
+  --canvas:#f5f8f7; --ink:#143c36; --forest:#103e37; --accent:#08765c; --accent-hover:#055e49;
+  --muted:#526962; --line:#dae5e1; --line-strong:#c3d5cf; --accent-soft:#e3f5ef;
+  --surface-soft:#f5f8f7; --surface-hover:#e5f3ee;
+  --gutter: clamp(20px,5.5vw,100px); --measure:1216px;
+  font-family:'Manrope Variable',system-ui,sans-serif;
+}
+:root,body{background:var(--canvas)}
+body {font-weight:500}
+html {scroll-padding-top:82px}
+.shell :where(button,a,summary,input,select):focus-visible {outline:3px solid #069777;outline-offset:4px}
+.shell :is(button,input,select,textarea){font-family:inherit}
+.shell :where(button,a) {touch-action:manipulation}
+.pa-header,.pa-footer,.product-overview,.pa-dialog,.pa-guide-page {font-family:'Manrope Variable',system-ui,sans-serif}
+.pa-header {background:white;position:sticky;top:0;z-index:1500;border-bottom:1px solid var(--line)}
+.pa-bar,.pa-footer,.product-overview,.pa-guide-page {width:min(var(--measure),100% - var(--gutter) * 2);margin-inline:auto}
+.pa-bar {display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:76px;position:relative}
+.pa-bar button,.pa-guide .pa-x,.pa-text-link{border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;color:var(--ink);padding:0;font-weight:680}
+.pa-brand {letter-spacing:-1.3px;font-size:26px;font-weight:800!important}
+.pa-brand svg,.pa-brand b {color:#078464}
+.pa-brand b {font-weight:800}
+.pa-nav,.pa-utilities {display:flex;align-items:center;gap:clamp(14px,1.7vw,28px)}
+.pa-bar :is(.pa-nav button,.pa-utilities button){font-size:14px;white-space:nowrap;color:#47605a}
+.pa-bar .pa-nav button {position:relative;min-height:76px}
+.pa-bar .pa-nav button[aria-current]::after {content:'';position:absolute;bottom:-1px;left:0;width:100%;height:3px;background:var(--accent);border-radius:3px 3px 0 0}
+.pa-bar button[aria-current],.pa-bar button:hover {color:var(--accent)}
+.pa-nav svg,.pa-bar .pa-menu-toggle {display:none}
+.pa-utilities {gap:18px}
+.pa-utilities .pa-saved b {background:#e2f2ec;border-radius:6px;font-size:12px;min-width:20px;padding:2px 4px}
+.pa-bar .pa-utilities .pa-help {border:1px solid #cbdcd6;border-radius:10px;padding:0 14px;color:#155349}
+.pa-utilities .pa-help:hover {background:var(--surface-soft);border-color:var(--accent)}
+.pa-job {width:7px;height:7px;background:#109b73;border-radius:50%}
+.pa-job.busy {background:#c57b16}
+.pa-footer {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:24px 0 30px;font-size:13px;color:#516964;border-top:1px solid var(--line);margin-top:auto}
+.pa-footer a,.pa-text-link {color:var(--accent);text-decoration:none;font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:7px}
+.pa-footer a:hover,.pa-text-link:hover {text-decoration:underline;text-underline-offset:4px}
+.pa-action,.pa-example {display:inline-flex;align-items:center;justify-content:center;min-height:48px;gap:10px;padding:12px 21px;font-size:15px;font-weight:740;line-height:1.4;border-radius:10px;background:var(--accent);color:white;border:1px solid transparent;transition:background .15s}
+.pa-action:hover {background:var(--accent-hover)}
+.product-overview {margin-block:32px 58px}
+.product-overview :is(h1,h2,p){margin:0}
+.pa-hero {position:relative;isolation:isolate;background:#123c35;overflow:hidden;border-radius:22px;display:flex;align-items:center;color:#fff;min-height:clamp(411px,34.3vw,465px)}
+.pa-landscape,.pa-hero::before{position:absolute;inset:0;z-index:-1}
+.pa-landscape img{width:100%;height:100%;object-fit:cover;object-position:62% 55%;display:block}
+.pa-hero::before{content:'';z-index:0;background:linear-gradient(90deg,rgba(5,40,35,.96),rgba(5,42,36,.86) 29%,rgba(7,40,37,.5) 48%,rgba(7,40,37,.07) 76%,transparent)}
+.pa-welcome {position:relative;padding:clamp(35px,3.5vw,54px) clamp(36px,4.5vw,62px);width:100%}
+.pa-place {display:inline-flex;align-items:center;gap:7px;color:#d0f8e8;font-size:14px;font-weight:660;margin-bottom:17px}
+.pa-place svg {color:#87e5ba}
+.pa-hero h1 {font-size:clamp(40px,4.15vw,59px);line-height:1.1;letter-spacing:-.047em;font-weight:750;color:#fff}
+.pa-welcome p {font-size:clamp(16px,1.26vw,18px);max-width:495px;color:#f1f8f6;line-height:1.57;margin-block:18px 26px;font-weight:470;text-wrap:pretty}
+.pa-hero-actions{display:flex;gap:12px;flex-wrap:wrap}
+.pa-hero-actions button {min-height:50px;font-weight:750}
+.pa-hero-actions .pa-action {background:#99f0c7;color:#083c33}
+.pa-hero-actions .pa-action:hover {background:#bcffdf}
+.pa-example {border-color:#ffffff91;background:#133d37a6}
+.pa-example:hover {background:#234c47}
+.pa-hero :focus-visible {outline-color:white!important}
+.shell .product-overview .pa-hero a.pa-get-irm {display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;color:#e1edea;font-size:13px;text-decoration:none;margin-top:20px}
+.pa-get-irm span{text-decoration:underline;text-underline-offset:3px;color:white;font-weight:620}
+.pa-photo-note {position:absolute;bottom:12px;right:18px;text-shadow:0 1px 4px black,0 0 6px black;font-size:11px;color:#fff}
+.pa-other{margin-top:36px}
+.pa-other h2,.pa-faq h2 {font-weight:750;font-size:clamp(22px,1.9vw,27px);letter-spacing:-.035em;line-height:1.25}
+.pa-shortcuts {margin-top:19px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.pa-shortcut {text-align:left;display:flex;align-items:start;flex-direction:column;gap:15px;padding:24px 25px;border:1px solid #d8e4df;border-radius:16px;color:var(--ink);background:white;box-shadow:0 2px 5px #11392e04;transition:box-shadow .18s,border-color .18s}
+.pa-shortcut:hover{border-color:#8bc5b1;box-shadow:0 5px 20px #173d3210}
+.pa-tool-icon{display:grid;place-items:center;width:46px;height:46px;background:#dff5ea;color:#057659;border-radius:13px}
+.blue .pa-tool-icon{background:#e9f2ff;color:#2a65a6}
+.ochre .pa-tool-icon{background:#fcf0dc;color:#996018}
+.pa-tool-text {display:grid;gap:6px}
+.pa-tool-text strong{font-size:19px;letter-spacing:-.025em;font-weight:760}
+.pa-tool-text > span {font-size:15px;line-height:1.55;color:#536661;font-weight:500;text-wrap:pretty}
+.pa-tool-go {display:flex;align-items:center;gap:8px;color:var(--accent);margin-top:auto;font-size:14px;font-weight:750}
+.pa-shortcut:hover .pa-tool-go svg{transform:translateX(3px)}
+.pa-faq{margin-top:42px}
+.pa-faq-top {display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.pa-faq details,.pa-guide details{border-top:1px solid var(--line)}
+.pa-faq summary,.pa-guide summary{display:flex;justify-content:space-between;align-items:center;list-style:none;gap:16px;padding:17px 0;font-weight:670;font-size:16px}
+.pa-faq summary::-webkit-details-marker,.pa-guide summary::-webkit-details-marker{display:none}
+.pa-faq summary svg,.pa-guide summary svg {color:#53756e;flex-shrink:0}
+.pa-faq details[open] summary svg,.pa-guide details[open] summary svg {transform:rotate(180deg)}
+.pa-faq details > p {max-width:790px;line-height:1.7;margin:0 0 19px;color:var(--muted);font-size:15px}
+.pa-faq a,.pa-guide a {color:#05684f;font-weight:650;text-underline-offset:3px}
+.pa-faq-top button {white-space:nowrap}
+.pa-dialog {border:0;padding:0;box-shadow:0 16px 70px #092c2840;max-height:90dvh;border-radius:20px;width:min(640px,93vw);max-width:none;background:#fff;color:var(--ink)}
+.pa-dialog::backdrop {background:#082e2a8c;backdrop-filter:blur(3px)}
+.pa-guide-page{max-width:800px;margin-block:36px;background:white;border-radius:18px;border:1px solid var(--line)}
+.pa-guide-top,.pa-guide-end {display:flex;align-items:center;gap:12px;padding:18px 26px;border-bottom:1px solid var(--line);background:#fff;z-index:1;position:sticky;top:0;border-radius:18px 18px 0 0}
+.pa-guide h2 {font-size:21px;margin:0;letter-spacing:-.03em;line-height:1.25}
+.pa-guide-top>svg {color:var(--accent);flex:none}
+.pa-guide .pa-x {margin-left:auto;border-radius:10px;min-width:40px}
+.pa-guide .pa-x:hover {background:var(--surface-soft)}
+.pa-guide-body {padding:22px 28px 12px}
+.pa-guide label {font-size:14px;font-weight:690}
+.pa-guide select {display:block;color:var(--ink);border:1px solid var(--line-strong);border-radius:9px;padding:10px 36px 10px 12px;width:100%;max-width:100%;background-color:white;margin-top:7px;font-size:16px;font-weight:620;min-height:46px}
+.pa-guide ol {list-style:none;counter-reset:stage;padding:0;margin:25px 0 20px}
+.pa-guide li {position:relative;counter-increment:stage;padding-left:43px;margin:21px 0}
+.pa-guide li::before {content:counter(stage);display:grid;place-items:center;width:30px;height:30px;position:absolute;top:-2px;left:0;border-radius:50%;background:#def3ec;color:#076a53;font-size:14px;font-weight:720}
+.pa-guide p {margin:5px 0;color:#4c645e;line-height:1.62;font-size:14.5px}
+.pa-guide p svg {vertical-align:middle}
+.pa-guide summary {padding-block:13px;font-size:14.5px}
+.pa-guide details p {margin:0 14px 17px 0}
+.pa-guide p.pa-method {border-top:1px solid var(--line);padding-top:15px;font-size:13px}
+.pa-guide-end {justify-content:flex-end;padding:14px 28px;border-top:1px solid var(--line);border-bottom:0;bottom:0;top:auto;border-radius:0 0 18px 18px}
+.pa-guide-page :is(.pa-guide-top,.pa-guide-end){position:static}
+@media(max-width:1160px){
+  :root{--gutter:3.5vw}
+  .pa-utilities {gap:12px}.pa-nav {gap:15px}
+  .pa-shortcuts{gap:14px}
+  .pa-shortcut{padding:20px}
+}
+@media(max-width:1000px){
+  .pa-bar {min-height:68px;gap:12px}
+  .pa-brand {font-size:24px}
+  .pa-bar .pa-menu-toggle {display:inline-flex;order:3;min-width:40px}
+  .pa-utilities {margin-left:auto}
+  .pa-nav {display:none;position:absolute;right:0;top:calc(100% - 2px);border:1px solid var(--line);border-radius:14px;padding:7px;background:white;box-shadow:0 8px 26px #022c2326;min-width:240px}
+  .pa-nav.is-open {display:grid;gap:2px}
+  .pa-nav svg {display:block}
+  .pa-bar .pa-nav button{min-height:46px;padding:0 13px;justify-content:flex-start;gap:10px;border-radius:8px}
+  .pa-bar .pa-nav button[aria-current]{background:var(--accent-soft)}
+  .pa-bar .pa-nav button[aria-current]::after{display:none}
+  .pa-hero::before{background:linear-gradient(90deg,#062c26f5,#092d28b8 50%,#042f2610)}
+  .pa-welcome p{max-width:min(450px,72%)}
+  .pa-shortcut{padding:17px}.pa-tool-text strong{font-size:17px}.pa-tool-text > span{font-size:14px}
+}
+@media(max-width:760px){
+  :root{--gutter:18px}
+  .product-overview{margin-block:18px 30px}
+  .pa-hero{border-radius:17px;min-height:0}
+  .pa-welcome{padding:35px 26px 43px}
+  .pa-hero h1{font-size:clamp(33px,5.7vw,43px)}
+  .pa-welcome p{max-width:430px}
+  .pa-hero::before{background:linear-gradient(90deg,#002b25e8,#0327238c),linear-gradient(0deg,#00251e78,transparent)}
+  .pa-other,.pa-faq{margin-top:28px}.pa-shortcuts{grid-template-columns:1fr;gap:12px;margin-top:15px}
+  .pa-shortcut{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:18px}
+  .pa-tool-go{font-size:0;gap:0;align-self:center;margin:0}
+  .pa-footer{flex-direction:column;align-items:flex-start}
+  .pa-faq summary{font-size:15px;padding-block:15px}
+  .pa-faq-top h2{font-size:20px}
+}
+@media(max-width:540px){
+  .pa-utilities .pa-saved span {display:none}
+  .pa-bar {gap:6px;min-height:62px}
+  .pa-brand{font-size:22px;gap:5px!important}
+  .pa-brand svg {width:28px}
+  .pa-utilities {gap:6px}
+  .pa-bar .pa-utilities .pa-help {font-size:13px;padding:0 9px;min-height:38px;gap:5px}
+  .pa-bar .pa-utilities .pa-saved{min-width:36px;gap:2px}
+  .pa-welcome {padding:26px 21px 39px}
+  .pa-landscape img{object-position:73% 50%}
+  .pa-welcome h1 br {display:none}
+  .pa-welcome h1{font-size:clamp(31px,8.4vw,38px);text-wrap:balance}
+  .pa-place{margin-bottom:18px;font-size:13px}
+  .pa-welcome p{font-size:15px;margin:15px 0 22px}
+  .pa-hero-actions{gap:8px}
+  .pa-hero-actions button {padding:10px 11px;font-size:14px;gap:6px;min-height:46px}
+  .pa-hero-actions svg{width:17px}
+  .shell .product-overview .pa-hero a.pa-get-irm{font-size:12px;line-height:1.55;margin-top:16px}
+  .pa-photo-note{font-size:10px;bottom:8px;right:12px}
+  .pa-guide-top,.pa-guide-end{padding:12px 15px}
+  .pa-guide-body{padding:18px 17px 8px}
+  .pa-guide h2{font-size:18px}
+  .pa-guide li{padding-left:37px}
+  .pa-guide-end button{width:100%}
+  .pa-dialog{max-height:94dvh}
+  .pa-guide-page{margin-block:18px}
+  .pa-shortcut{padding:16px 14px;gap:12px}
+  .pa-tool-icon{width:40px;height:40px}
+  .pa-tool-icon svg{width:22px}
+}
+@media(max-width:380px){
+  .pa-hero-actions button {width:100%}
+  .pa-faq-top button svg {display:none}
+  .pa-faq-top {gap:6px}
+}
+
+/* Keep the next action visible in the map and plan workspaces. */
+.pa-next-options{display:grid;gap:6px;margin:24px 0 0;border-top:1px solid var(--line);padding-top:16px}
+.pa-next-options button{
+  display:flex;align-items:center;gap:12px;color:#145c4e;font-size:14px;
+  font-weight:680;border:0;text-align:left;min-height:48px;background:transparent;
+  width:100%;padding:10px 8px;border-radius:10px;
+}
+.pa-next-options button:hover{background:var(--accent-soft)}
+.pa-next-options button svg{flex:none}
+.pa-next-options button svg:last-child{margin-left:auto}
+.shell .pa-fold{border:1px solid var(--line);border-radius:11px;padding:0 15px;margin:16px 0;background:white}
+.shell .pa-fold[open]{padding-bottom:14px}
+.shell .pa-fold>summary{font-weight:700;font-size:14px;color:var(--forest);padding:14px 0}
+.shell .pa-fold>summary::marker{color:var(--accent)}
+.shell .explorer-empty>svg{display:block;margin-bottom:13px;color:var(--accent)}
+.shell .explorer-empty strong{font-size:18px}
+.shell .explorer-empty p,.shell .pa-example-band p{font-size:14px;color:#48655e}
+.shell .pa-linked,.shell .pa-example-band p{display:flex;align-items:center;gap:10px}
+.pa-linked,.pa-example-band p>svg,.project-intake-toggle>svg{color:#116753;flex:none}
+.shell .pa-example-band {background:#e7f4ef;padding:13px 19px;border-radius:12px;margin:0 0 20px}
+.shell .pa-example-band button{color:#14634e;font-weight:690}
+.planning-studio .blueprint-intro{background:#fff;border:0;padding-block:26px 15px}
+.planning-studio .blueprint-intro h1{margin-top:0}
+.planning-studio .workflow-nav{padding-block:10px 18px}
+.shell .project-intake-toggle{min-height:68px}
+.shell .project-intake-toggle small:empty{display:none}
+.pa-study[hidden],.drawing-workspace[hidden]{display:none!important}
+.shell .selection-notice{pointer-events:none}
+.shell .selection-notice button{pointer-events:auto}
+@media(max-width:780px){
+  .shell .workflow-nav{display:flex;flex-wrap:wrap;gap:5px;padding:10px 12px 14px}
+  .shell .workflow-nav button{flex:1 1 43%;padding:8px;white-space:normal;font-size:12px;line-height:1.4}
+  .planning-studio .workflow-nav button:last-child{border-color:var(--line)}
+  .shell .pa-example-band{padding:14px;gap:12px}
+  .shell .pa-example-band button{width:100%}
+  .shell .pa-example-band p{font-size:13px}
+  .shell .project-intake-toggle .project-intake-action{gap:6px}
+  .shell .project-intake-toggle strong{font-size:13px}
+  .shell .pa-next-options{margin-top:18px;padding-top:12px}
+  .shell .pa-next-options button{font-size:14px;padding-inline:0}
+}
+@media(max-width:410px){
+  .pa-bar .pa-utilities .pa-help{border:0;padding-inline:2px}
+  .pa-bar .pa-utilities .pa-help svg{display:none}
+  .pa-bar .pa-utilities .pa-help span{font-size:12px}
+}
+@media(max-width:355px){
+  :root{--gutter:12px}
+  .pa-brand{font-size:20px}
+  .pa-bar .pa-utilities .pa-help svg{display:block}
+  .pa-bar .pa-utilities .pa-help span{display:none}
+  .pa-bar .pa-utilities .pa-help{min-width:36px}
+}

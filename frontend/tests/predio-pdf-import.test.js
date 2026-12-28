@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractPredioCandidatesFromPages } from '../src/predioPdfImport.js';
+import { extractPredioCandidatesFromPages, pdfTextLines } from '../src/predioPdfImport.js';
 
 test('labelled predio numbers are deduplicated and linked to source pages',()=>{
  const parsed=extractPredioCandidatesFromPages([{page:1,lines:['Número de predio: 627739 Clave catastral: 0012345678','Predio N° 123456','Predio 627739']},{page:2,lines:['n_predio: 332211']}]);
@@ -19,4 +19,23 @@ test('parses table candidates only after labelled header',()=>{
 test('multiple predios in one line do not attach an ambiguous cadastral key',()=>{
  const result=extractPredioCandidatesFromPages([{page:1,lines:['Predio: 123456  Predio: 234567 Clave catastral: 0012345678']}]);
  assert.equal(result.candidates.length,2);assert.equal(result.candidates[0].clave_cata,'');
+});
+
+test('Quito IRM labels and values can have slightly different baselines', () => {
+  const span = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y] });
+  const lines = pdfTextLines([
+    span('Número de predio:', 12, 684.57),
+    span('247315', 200, 685.5),
+    span('200 m2 N/A', 12, 510),
+    span('REGULACIÓN PARA LA TOTALIDAD DEL PREDIO 100% DERECHOS Y ACCIONES', 12, 450),
+  ]);
+  assert.equal(lines[0], 'Número de predio: 247315');
+  const parsed = extractPredioCandidatesFromPages([{ page: 1, lines }]);
+  assert.deepEqual(parsed.candidates.map(p => p.n_predio), ['247315']);
+});
+
+test('area and percentage values following a table header are not parcel IDs', () => {
+  const lines = ['Nº de predio', '200 m2 N/A', '300 m²', '100 %', '123456 TUMBACO'];
+  const parsed = extractPredioCandidatesFromPages([{ page: 1, lines }]);
+  assert.deepEqual(parsed.candidates.map(p => p.n_predio), ['123456']);
 });

@@ -1,9 +1,16 @@
 # Análisis territorial / site feasibility
 
-Open the `#territorio` route or choose Análisis territorial from the navigation.
-It accepts text-bearing Quito IRM PDFs (maximum 15 MB) without a blueprint;
-the demo uses only non-owner fields from the user-supplied IRM for predio 247315.
-No actual IRM or personal owner identifiers are committed or persisted.
+[Cómo funciona PredioAI](https://jayjayanton.github.io/Predio-AI/#guia) · [Analizar IRM](https://jayjayanton.github.io/Predio-AI/#territorio)
+
+## Del IRM al informe preliminar
+
+1. Obtén tu [IRM en el portal del Municipio de Quito](https://pam.quito.gob.ec/mdmq_web_irm/irm/buscarPredio.jsf). Usa un PDF con texto seleccionable y un solo predio. Para ver el resultado sin subir archivos, elige **Ver ejemplo** en Inicio.
+2. En **Analizar IRM**, elige el tipo de proyecto. Selecciona de uno a cinco archivos de hasta 15 MB cada uno y 30 MB en total. La consulta se inicia al elegir los archivos. No requiere planos.
+3. Comprueba el número de predio y los parámetros del IRM en **Resumen**. En **Pasos a seguir**, revisa qué debes verificar antes de diseñar. Los mapas de relieve, subsuelo, riesgos y accesos indican sus fuentes y limitaciones. En el móvil, cambia de tema con **Sección del informe**.
+4. En **Proyectos cercanos**, compara las obras de Atlas Quito. Los radios de 500 m, 2 km y 5 km son acumulativos. Una obra puede tener varios registros. La altura de una obra vecina no autoriza pisos adicionales en este predio.
+5. Elige **Descargar informe PDF** para el predio seleccionado. Si subiste varios IRM, también puedes elegir **Descargar PDF conjunto**. Puedes abrir la guía o navegar dentro de la misma pestaña durante el análisis. Descarga los resultados antes de recargar, cerrar la pestaña o iniciar otro análisis.
+
+**Guardados** conserva fichas de predios en este navegador. Los PDF y los resultados del análisis son temporales. El ejemplo usa datos del predio 247315 sin identificación del propietario. La ilustración de Inicio es decorativa y no se incorpora en la cartografía del informe.
 
 ## Data and methodology
 
