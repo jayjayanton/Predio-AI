@@ -426,55 +426,234 @@ class CogReader(io.RawIOBase):
         return bytes(output)
 
 
-def terrain(bounds,parcel,ref):
+IGM_DEM = "https://www.geoportaligm.gob.ec/dtm/ows"
+IGM_DEM_LAYER = "igm__elevacion50k"
+IGM_DEM_INFO = "https://www.datosabiertos.gob.ec/dataset/modelo-digital-del-terreno"
+
+
+def read_igm_terrain(bounds):
+    """Numeric official terrain cells, not pixels reverse-engineered from a WMS."""
+    from rasterio.io import MemoryFile
+    from rasterio.transform import array_bounds
+    requested=transform(PROJECTION.transform,box(*bounds)).bounds
+    w,s,e,n=requested
+    if (e-w+120)*(n-s+120)/900>30000:raise ValueError("Área MDT demasiado grande")
+    params=[("service","WCS"),("version","2.0.1"),("request","GetCoverage"),
+            ("coverageId",IGM_DEM_LAYER),("format","image/tiff"),
+            ("subset",f"E({w-60:.2f},{e+60:.2f})"),("subset",f"N({s-60:.2f},{n+60:.2f})")]
+    content=bytearray()
+    with httpx.Client(timeout=18,follow_redirects=False) as client:
+        with client.stream("GET",IGM_DEM,params=params) as response:
+            response.raise_for_status()
+            if not response.headers.get("content-type","").startswith(("image/tiff","image/geotiff","application/octet-stream")):
+                raise ValueError("El servicio IGM no devolvió un GeoTIFF numérico")
+            for chunk in response.iter_bytes():
+                content.extend(chunk)
+                if len(content)>3_000_000:raise ValueError("Respuesta MDT demasiado extensa")
+    with MemoryFile(bytes(content)) as mem, mem.open() as ds:
+        if (ds.count!=1 or ds.crs is None or ds.crs.to_epsg()!=32717 or ds.width*ds.height>30000
+                or min(ds.width,ds.height)<3 or ds.transform.b!=0 or ds.transform.d!=0
+                or not math.isclose(ds.transform.a,30,abs_tol=.01) or not math.isclose(ds.transform.e,-30,abs_tol=.01)
+                or ds.dtypes[0] not in ("float32","float64","int16","int32")):
+            raise ValueError("Malla MDT IGM no concordante con la fuente publicada")
+        z=ds.read(1,masked=True).astype(float).filled(np.nan)
+        if not box(*array_bounds(*z.shape,ds.transform)).covers(box(*requested)):raise ValueError("Cobertura espacial MDT incompleta")
+        z[(z<0)|(z>7000)]=np.nan
+        return z,ds.transform,ds.crs
+
+
+def read_copernicus_terrain(bounds):
     import rasterio
     from rasterio.windows import from_bounds, Window
-    from rasterio.features import geometry_mask
-    from shapely.geometry import mapping
     w,s,e,n=bounds
     lat,lon=math.floor(s),math.floor(w)
     if math.floor(n)!=lat or math.floor(e)!=lon:
-        raise ValueError("El área cruza el límite de una tesela DEM; no se calculó pendiente parcial.")
+        raise ValueError("El área cruza el límite de una tesela DEM")
     tile=f"Copernicus_DSM_COG_10_{'N' if lat>=0 else 'S'}{abs(lat):02}_00_{'E' if lon>=0 else 'W'}{abs(lon):03}_00_DEM"
     url=DEM_SOURCE+tile+"/"+tile+".tif"
     with httpx.Client(timeout=10,follow_redirects=False) as client:
         with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
             with rasterio.open(url,opener=lambda path,mode="rb": CogReader(url,client)) as ds:
-                win=from_bounds(w,s,e,n,ds.transform).round_offsets().round_lengths()
-                # Extend by one cell to avoid edge-gradient artefacts.
-                win=Window(win.col_off-1,win.row_off-1,win.width+2,win.height+2).intersection(Window(0,0,ds.width,ds.height))
-                if win.width*win.height>30000: raise ValueError("Área DEM demasiado grande")
-                z=ds.read(1,window=win,masked=True).astype(float).filled(np.nan)
-                aff=ds.window_transform(win)
-                rb=rasterio.windows.bounds(win,ds.transform)
-    geod=Geod(ellps="WGS84")
-    cy=(s+n)/2;cx=(w+e)/2
-    dx=geod.inv(cx,cy,cx+abs(aff.a),cy)[2];dy=geod.inv(cx,cy,cx,cy+abs(aff.e))[2]
-    gy,gx=np.gradient(z,dy,dx);sl=np.hypot(gx,gy)*100
-    valid=np.isfinite(sl)&np.isfinite(z)
-    # Center-cell sampling: no false subpixel precision. No parcel figures for point-only.
-    mask=~geometry_mask([mapping(parcel)],out_shape=z.shape,transform=aff,invert=False) if parcel is not None else np.zeros(z.shape,dtype=bool)
-    sel=valid&mask
-    values=sl[sel]; elev=z[sel]
-    classes=np.digitize(np.nan_to_num(sl,nan=-1),[5,15,30,45])
-    colors=np.array([tuple(bytes.fromhex(c[1:])) for c in SLOPE_COLORS],dtype=np.uint8)
-    rgb=colors[classes];rgb[~valid]=(220,223,221)
-    legend=list(zip(SLOPE_LABELS,SLOPE_COLORS))
-    im=chart(rb,parcel,ref,raster=(rgb,rb),legend=legend,title="Pendiente del modelo de superficie (%)")
-    if values.size<3 or values.size/max(1,mask.sum()) < 0.75:
-        summary="Mapa de contexto disponible; cobertura de celdas insuficiente dentro del predio o sin límite catastral. Sin estadísticas prediales."
-        metrics={}
-    else:
-        metrics={"cells":int(values.size),"coverage_percent":round(float(100*values.size/max(1,mask.sum())),1),
-                 "elevation_min_m":round(float(elev.min()),1),"elevation_max_m":round(float(elev.max()),1),
-                 "slope_median_pct":round(float(np.median(values)),1),"slope_max_pct":round(float(values.max()),1),
-                 "slope_gt30_cell_pct":round(float(np.mean(values>=30)*100),1),
-                 "classes":[{"label":l,"percent":round(float(np.mean(classes[sel]==i)*100),1)} for i,l in enumerate(SLOPE_LABELS)]}
-        summary=f"Mediana de pendiente: {metrics['slope_median_pct']}%; elevación {metrics['elevation_min_m']}–{metrics['elevation_max_m']} m. {metrics['cells']} celdas de ~30 m."
-    clipped=chart(bbox_for(parcel,30),parcel,None,raster=(rgb,rb),legend=legend,title="Pendiente (%) · recorte catastral",clip_to_parcel=True) if parcel is not None else None
-    return {"key":"slope","title":"Topografía y pendiente","status":"available","summary":summary,"metrics":metrics,"image":im,"parcel_image":clipped,
-            "source":DEM_INFO,"detail":"Copernicus GLO-30 DSM (~30 m); representa superficie, incluso vegetación y edificaciones. Clases indicativas, no límites normativos. Muestreo por centro de celda; no es un levantamiento ni determina área edificable."}
+                win=from_bounds(w,s,e,n,ds.transform)
+                x,y=math.floor(win.col_off)-1,math.floor(win.row_off)-1
+                win=Window(x,y,math.ceil(win.col_off+win.width)-x+1,
+                           math.ceil(win.row_off+win.height)-y+1).intersection(Window(0,0,ds.width,ds.height))
+                if win.width*win.height>30000 or min(win.width,win.height)<3:raise ValueError("Área DEM fuera de límites")
+                return ds.read(1,window=win,masked=True).astype(float).filled(np.nan),ds.window_transform(win),ds.crs
 
+
+def terrain_metrics(z,sl,mask):
+    """Statistics for valid native cell centres; never interpolate sample counts."""
+    valid=mask&np.isfinite(z)&np.isfinite(sl)
+    count=int(valid.sum());coverage=count/max(1,int(mask.sum()))
+    if count<3 or coverage<.75:return {"cells":count,"coverage_percent":round(coverage*100,1),"sufficient":False}
+    values=sl[valid];elev=z[valid]
+    classes=np.digitize(values,[5,15,30,45])
+    return {"cells":count,"coverage_percent":round(coverage*100,1),"sufficient":True,
+            "elevation_min_m":round(float(elev.min()),1),"elevation_max_m":round(float(elev.max()),1),
+            "elevation_median_m":round(float(np.median(elev)),1),"relief_m":round(float(np.ptp(elev)),1),
+            "slope_median_pct":round(float(np.median(values)),1),"slope_max_pct":round(float(values.max()),1),
+            "slope_gt30_cell_pct":round(float(np.mean(values>=30)*100),1),
+            "classes":[{"label":l,"percent":round(float(np.mean(classes==i)*100),1)} for i,l in enumerate(SLOPE_LABELS)]}
+
+
+def terrain_grid_evidence(grid,parcel,ref):
+    from rasterio.features import geometry_mask
+    from pyproj import Transformer
+    z,aff,crs=grid
+    if min(z.shape)<3 or aff.b!=0 or aff.d!=0:raise ValueError("Malla no válida")
+    convert=Transformer.from_crs("EPSG:4326",crs,always_xy=True).transform
+    target=parcel if parcel is not None else ref
+    utm=transform(PROJECTION.transform,target)
+    buffer_utm=utm.buffer(500)
+    buffer_wgs=transform(Transformer.from_crs(32717,4326,always_xy=True).transform,buffer_utm)
+    def mask(g):
+        return geometry_mask([mapping(transform(convert,g))],out_shape=z.shape,transform=aff,invert=True)
+    regional_mask=mask(buffer_wgs)
+    parcel_mask=mask(parcel) if parcel is not None else np.zeros(z.shape,dtype=bool)
+    if crs.is_projected:
+        dx,dy=abs(aff.a),abs(aff.e)
+    else:
+        cy=target.centroid.y;cx=target.centroid.x;geod=Geod(ellps="WGS84")
+        dx=geod.inv(cx,cy,cx+abs(aff.a),cy)[2];dy=geod.inv(cx,cy,cx,cy+abs(aff.e))[2]
+    gy,gx=np.gradient(z,dy,dx)
+    sl=np.hypot(gx,gy)*100
+    # A bare-terrain slope field is calculated on the original numeric grid.
+    regional=terrain_metrics(z,sl,regional_mask)
+    if not regional["sufficient"]:raise ValueError("Cobertura regional de elevación insuficiente")
+    return {"z":z,"sl":sl,"aff":aff,"crs":crs,"dx":dx,"dy":dy,"parcel_mask":parcel_mask,
+            "regional_mask":regional_mask,"region":regional,"parcel":terrain_metrics(z,sl,parcel_mask),
+            "buffer":buffer_wgs,"point_grid":transform(convert,target.representative_point())}
+
+
+def elevation_bands(evidence):
+    """One rounded legend shared by independent raster sources; no datum harmonization."""
+    values=[e["z"][np.isfinite(e["z"])] for e in evidence]
+    lo=min(float(v.min()) for v in values);hi=max(float(v.max()) for v in values)
+    step=next(v for v in (5,10,20,25,50,100,200,250,500,1000,2000) if math.ceil(hi/v)-math.floor(lo/v)<=8)
+    low=math.floor(lo/step)*step; high=math.ceil(hi/step)*step
+    if high<=low:high=low+step
+    breaks=np.arange(low,high+step,step)
+    palette=["#315b78","#6c9cac","#9bbc9b","#d0ce9a","#d7ad74","#b87951","#8b5850","#725078"]
+    colors=[palette[int(i*(len(palette)-1)/max(1,len(breaks)-2))] for i in range(len(breaks)-1)]
+    return breaks,colors
+
+
+def terrain_map(e,bounds,parcel,ref,kind,breaks,colors,title):
+    from rasterio.warp import reproject,Resampling
+    from rasterio.transform import from_bounds
+    vals=e["z"] if kind=="elevation" else e["sl"]
+    n=180
+    dst=np.full((n,n),np.nan,dtype=np.float32)
+    reproject(vals.astype(np.float32),dst,src_transform=e["aff"],src_crs=e["crs"],src_nodata=np.nan,
+              dst_transform=from_bounds(*bounds,n,n),dst_crs="EPSG:4326",dst_nodata=np.nan,resampling=Resampling.nearest)
+    if kind=="elevation":
+        classes=np.clip(np.digitize(np.nan_to_num(dst,nan=breaks[0]),breaks[1:-1]),0,len(colors)-1)
+        legend=[(f"{a:g}–{b:g} m",color) for a,b,color in zip(breaks[:-1],breaks[1:],colors)]
+    else:
+        classes=np.digitize(np.nan_to_num(dst,nan=-1),[5,15,30,45]);colors=SLOPE_COLORS
+        legend=list(zip(SLOPE_LABELS,colors))
+    rgb=np.array([tuple(bytes.fromhex(c[1:])) for c in colors],dtype=np.uint8)[classes]
+    rgb[~np.isfinite(dst)]=(220,223,221)
+    return chart(bounds,parcel,ref,raster=(rgb,bounds),overlays=[(e["buffer"].boundary,"#f4f1e8")],
+                 legend=legend+[("Buffer 500 m","#f4f1e8"),("Sin datos","#dcdfdd")],title=title)
+
+
+def terrain_profile(e,label):
+    """Two native-grid section lines through the representative parcel/IRM point."""
+    z=e["z"];aff=e["aff"]
+    col,row=(~aff)*(e["point_grid"].x,e["point_grid"].y)
+    col=min(z.shape[1]-1,max(0,int(col)));row=min(z.shape[0]-1,max(0,int(row)))
+    im=Image.new("RGB",(800,600),"#f5f7f5");d=ImageDraw.Draw(im)
+    d.text((25,16),"Perfiles de elevación regional · "+label,font=font(20),fill="#183d37")
+    d.text((25,45),"Celdas nativas; franja amarilla = centros de celda dentro del predio.",font=font(15),fill="#536c61")
+    vals_all=np.concatenate([z[row,:],z[:,col]])
+    finite=vals_all[np.isfinite(vals_all)]
+    if finite.size<3:return None
+    ymin=math.floor(float(finite.min())/25)*25;ymax=math.ceil(float(finite.max())/25)*25
+    if ymax<=ymin:ymax=ymin+25
+    step=max(25,math.ceil((ymax-ymin)/5/25)*25)
+    for i,(vals,mask,spacing,title) in enumerate([(z[row,:],e["parcel_mask"][row,:],e["dx"],"Oeste → Este"),
+                                                        (z[:,col][::-1],e["parcel_mask"][:,col][::-1],e["dy"],"Sur → Norte")]):
+        x0,x1=80,770;y0=100+i*244;y1=y0+166
+        d.text((25,y0-27),title,font=font(17),fill="#183d37")
+        def px(k):return x0+(x1-x0)*(k+.5)/len(vals)
+        def py(v):return y1-(v-ymin)/(ymax-ymin)*(y1-y0)
+        for k,m in enumerate(mask):
+            if m:d.rectangle((x0+(x1-x0)*k/len(vals),y0,x0+(x1-x0)*(k+1)/len(vals),y1),fill="#f1e4a8")
+        for v in range(ymin,ymax+1,step):
+            yy=py(v);d.line((x0,yy,x1,yy),fill="#c8d3cc");d.text((x0-8,yy),str(v),font=font(14),fill="#243b34",anchor="rm")
+        prev=None
+        for k,v in enumerate(vals):
+            if not np.isfinite(v):prev=None;continue
+            xy=(px(k),py(v))
+            if prev:d.line((prev,xy),fill="#386e78",width=2)
+            d.ellipse((xy[0]-2.5,xy[1]-2.5,xy[0]+2.5,xy[1]+2.5),fill="#265968");prev=xy
+        d.rectangle((x0,y0,x1,y1),outline="#71887c")
+        d.text((x0,y1+7),"0 m",font=font(13),fill="#536c61")
+        d.text((x1,y1+7),f"{(len(vals)-1)*spacing:.0f} m",font=font(13),fill="#536c61",anchor="ra")
+    d.text((25,585),"No es levantamiento topográfico; no representa niveles de cimentación.",font=font(13),fill="#536c61")
+    return png(im)
+
+
+def terrain_layers(bounds,parcel,ref):
+    """Use the IGM cartographic DTM, with independent Copernicus DSM comparison or fallback."""
+    bounds=square_bounds(bounds)
+    definitions=[("IGM MDT 30 m",IGM_DEM_INFO,read_igm_terrain,"MDT cartográfico oficial IGM 1:50.000, píxel nativo de 30 m; WCS igm__elevacion50k. Fecha y datum vertical no verificados para el recorte."),
+                 ("Copernicus DSM ~30 m",DEM_INFO,read_copernicus_terrain,"Copernicus GLO-30 DSM (~30 m): superficie que puede incluir edificios y vegetación.")]
+    sources=[]
+    for label,url,reader,note in definitions:
+        try:
+            e=terrain_grid_evidence(reader(bounds),parcel,ref)
+            e.update(label=label,source=url,note=note)
+            sources.append(e)
+        except Exception:
+            continue
+    if not sources:
+        return [unavailable("elevation","Elevación regional",IGM_DEM_INFO,"No se obtuvo modelo numérico válido."),unavailable("slope","Pendiente regional",DEM_INFO,"No se obtuvo modelo numérico válido.")]
+    primary=sources[0]
+    breaks,colors=elevation_bands(sources)
+    rows=[{"label":e["label"],"source":e["source"],"note":e["note"],"parcel":e["parcel"],"region":e["region"]} for e in sources]
+    detail="Vista regional con margen de 500 m; estadística por centros de celdas nativas dentro del buffer métrico de 500 m y del límite catastral (si existe). Sin interpolación para los cálculos. "+primary["note"]+" El posible datum vertical de ambas fuentes no se ha armonizado; no se restan sus cotas absolutas. Fuente de mayor resolución SIGTIERRAS/MDT municipal no verificada para este predio."
+    pm,rm=primary["parcel"],primary["region"]
+    result=[]
+    for key,title in [("elevation","Elevación regional"),("slope","Pendiente regional")]:
+        if key=="elevation":
+            summary=f"{primary['label']}: entorno 500 m, cotas {rm['elevation_min_m']}–{rm['elevation_max_m']} m (desnivel {rm['relief_m']} m)."
+            if pm["sufficient"]:summary+=f" Predio: {pm['elevation_min_m']}–{pm['elevation_max_m']} m; desnivel {pm['relief_m']} m ({pm['cells']} celdas)."
+        else:
+            summary=f"{primary['label']}: mediana de pendiente regional {rm['slope_median_pct']}% ({rm['cells']} celdas)."
+            if pm["sufficient"]:summary+=f" Predio: {pm['slope_median_pct']}% mediana, {pm['slope_gt30_cell_pct']}% de celdas ≥30% ({pm['cells']} celdas)."
+        if not pm["sufficient"]:summary+=" Sin suficientes celdas prediales válidas."
+        metrics={**pm,"regional":rm,"sources":rows,"source_label":primary["label"],"buffer_m":500}
+        if key=="elevation":
+            metrics.pop("classes",None)
+        obj={"key":key,"title":title,"status":"available","summary":summary,"metrics":metrics,"source":primary["source"],
+             "detail":detail,"image":terrain_map(primary,bounds,parcel,ref,key,breaks,colors,title+" · "+primary["label"])}
+        if len(sources)>1:
+            second=sources[1];obj["comparison_image"]=terrain_map(second,bounds,parcel,ref,key,breaks,colors,title+" · "+second["label"])
+            obj["comparison_source"]=second["source"];obj["comparison_label"]=second["label"];obj["comparison_detail"]=second["note"]
+        if key=="elevation":obj["profile_image"]=terrain_profile(primary,primary["label"])
+        result.append(obj)
+    return result
+
+
+def subgrade_screening(layers,parcel):
+    indexed={l["key"]:l for l in layers}
+    m=indexed.get("elevation",{}).get("metrics",{})
+    r=indexed.get("slope",{}).get("metrics",{})
+    # No assumed safe depth or gross underground area is inferred from a DEM.
+    base="No se puede establecer profundidad máxima, número de niveles ni superficie subterránea autorizable mediante un MDT/DSM. No se conoce la rasante vial o el suelo de cimentación en el predio."
+    if parcel is not None and m.get("sufficient") and r.get("sufficient"):
+        summary=f"Desnivel predial modelado: {m['relief_m']} m; pendiente mediana {r['slope_median_pct']}% ({m['cells']} celdas)."
+        detail="Comparar secciones de una implantación escalonada y alternativas de acceso desde rasante vial inferior/superior; el relieve no equivale a profundidad de excavación ni a número de sótanos. "+base
+    else:
+        summary="Sin evidencia topográfica predial suficiente para comparar implantaciones."
+        detail=base
+    detail+=" Para estimar capacidad subterránea: levantamiento de rasantes y terreno, huella y cotas de proyecto, normativa IRM/PUGS, estudios geotécnicos e hidrogeológicos, estabilidad, muros y accesibilidad. No extrapolar el SPT histórico cercano."
+    return {"key":"subgrade","title":"Prefactibilidad de niveles bajo rasante","status":"review","summary":summary,"detail":detail,
+            "metrics":{"maximum_depth_m":None,"underground_floors":None,"underground_area_m2":None},
+            "source":m.get("sources",[{}])[0].get("source",IGM_DEM_INFO) if m.get("sources") else IGM_DEM_INFO}
 
 def sentinel_asset(item, key):
     """Never fetch an arbitrary STAC URL; only the public Sentinel COG bucket."""
@@ -687,11 +866,11 @@ def recommendations(irm, layers, project, parcel):
     else:
         rec.append({"level":"review","title":"Verificar compatibilidad urbanística","text":"Confirmar que la tipología, intensidad y uso propuesto estén expresamente permitidos en el IRM y el PUGS vigentes."})
     slope=indexed.get("slope",{}).get("metrics",{})
-    if slope.get("cells",0)>=3:
+    if slope.get("sufficient",slope.get("cells",0)>=3):
         if slope.get("slope_gt30_cell_pct",0)>25:
-            rec.append({"level":"review","title":"Estudiar implantación adaptada a ladera","text":"Una proporción importante de las celdas de superficie presenta pendiente ≥30%. Comparar alternativas escalonadas y evitar decidir cortes, rellenos o muros sin topografía y estudio geotécnico."})
+            rec.append({"level":"review","title":"Estudiar implantación adaptada a ladera","text":"Una proporción importante de las celdas del modelo presenta pendiente ≥30%. Comparar alternativas escalonadas y evitar decidir cortes, rellenos o muros sin topografía y estudio geotécnico."})
         else:
-            rec.append({"level":"review","title":"Comparar alternativas de implantación","text":"Usar el mapa indicativo de pendiente para orientar el levantamiento y estudiar distribución de bloques, circulación y drenaje. El DSM no prueba terreno plano ni estabilidad."})
+            rec.append({"level":"review","title":"Comparar alternativas de implantación","text":"Usar el mapa indicativo de pendiente para orientar el levantamiento y estudiar distribución de bloques, circulación y drenaje. El modelo de elevación no prueba terreno plano ni estabilidad."})
     else:
         rec.append({"level":"required","title":"Obtener topografía detallada","text":"No hay suficientes datos de pendiente predial. Solicitar MDT de mayor resolución y levantamiento antes de fijar la implantación."})
     for k in ("landslide","flood","subsidence","volcanic","ashfall"):
@@ -705,6 +884,8 @@ def recommendations(irm, layers, project, parcel):
     subsurface=indexed.get("subsurface",{}).get("metrics",{})
     if subsurface.get("location_count"):
         rec.append({"level":"review","title":"Evidencia histórica del subsuelo","text":f"Se encontraron {subsurface['location_count']} ubicaciones geotécnicas dentro de 2 km. Usar los perfiles y ensayos cercanos para planificar la investigación del terreno, nunca para asignar parámetros al predio."})
+    if indexed.get("subgrade"):
+        rec.append({"level":"review","title":"Niveles bajo rasante","text":"Contrastar el desnivel y los perfiles regionales con una sección de proyecto y las cotas reales de las vías. No inferir profundidad, número de sótanos ni capacidad subterránea a partir del relieve."})
     rec.append({"level":"required","title":"Cimentación, excavaciones y agua subterránea","text":"Antes de decidir cimentaciones, sótanos, muros o excavaciones, solicitar estudio geotécnico específico: sondeos, ensayos de resistencia, estratigrafía, profundidad a roca, aguas subterráneas, estabilidad y asentamientos. No se ha medido humedad actual ni capacidad portante del predio."})
     rec.append({"level":"review","title":"Accesos, servicios y costos","text":"Confirmar accesos vehiculares reales y derechos de vía, capacidad de agua, alcantarillado, energía y costos de urbanización antes de comprometer inversión."})
     return rec
@@ -717,15 +898,15 @@ async def analyze(irm,project):
         parcel,note=await retrieve_parcel(client,irm,ref)
         target=parcel if parcel is not None else ref
         if target is None:
-            layers=[unavailable("orthophoto","Ortofotografía aérea IGM de alta resolución",IGM_ORTHO,"No hay localización suficiente."),unavailable("imagery","Imagen satelital en color real",SENTINEL_INFO,"No hay localización suficiente."),unavailable("slope","Topografía y pendiente",DEM_INFO,"No hay localización suficiente.")]+[unavailable(k,t,u,"No hay localización suficiente.") for k,t,u,*_ in LAYERS]
+            layers=[unavailable("orthophoto","Ortofotografía aérea IGM de alta resolución",IGM_ORTHO,"No hay localización suficiente."),unavailable("imagery","Imagen satelital en color real",SENTINEL_INFO,"No hay localización suficiente."),unavailable("elevation","Elevación regional",IGM_DEM_INFO,"No hay localización suficiente."),unavailable("slope","Pendiente regional",DEM_INFO,"No hay localización suficiente.")]+[unavailable(k,t,u,"No hay localización suficiente.") for k,t,u,*_ in LAYERS]
         else:
             bounds=bbox_for(target)
             sem=asyncio.Semaphore(4)
-            async def slope():
+            async def topography():
                 try:
-                    return await asyncio.to_thread(terrain,bounds,parcel,ref)
+                    return await asyncio.to_thread(terrain_layers,bbox_for(target,500),parcel,ref)
                 except Exception:
-                    return unavailable("slope","Topografía y pendiente",DEM_INFO,"No se pudo leer el DEM de superficie para esta ubicación.")
+                    return [unavailable("elevation","Elevación regional",IGM_DEM_INFO),unavailable("slope","Pendiente regional",DEM_INFO)]
             async def imagery():
                 try:
                     return await asyncio.to_thread(satellite_imagery,bbox_for(target,500),parcel,ref)
@@ -734,11 +915,13 @@ async def analyze(irm,project):
             async def ortho():
                 try:return await asyncio.to_thread(orthophoto,parcel,ref)
                 except Exception:return unavailable("orthophoto","Ortofotografía aérea IGM de alta resolución",IGM_ORTHO,"Sin cobertura de ortofoto IGM 2023 válida para esta ubicación; usar contexto Sentinel-2 y visor externo.")
-            layers=await asyncio.gather(imagery(),ortho(),slope(),cadastre_context(client,parcel,ref,irm["predio"]),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
+            layers=await asyncio.gather(imagery(),ortho(),topography(),cadastre_context(client,parcel,ref,irm["predio"]),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
+            layers=[*layers[:2],*layers[2],*layers[3:]]
     layers=list(layers)
     if target is None:layers.append(unavailable("cadastre_context","Entorno catastral",CADASTRE))
     try:layers.append(await asyncio.to_thread(geotech_context,parcel,ref))
     except (OSError,ValueError,KeyError,TypeError,GEOSException):layers.append(unavailable("subsurface","Evidencia geotécnica del subsuelo",GEOTECH_SOURCE))
+    layers.insert(next((i+1 for i,l in enumerate(layers) if l["key"]=="slope"),len(layers)),subgrade_screening(layers,parcel))
     layers.append(unavailable("moisture","Humedad del suelo y nivel freático","https://nsidc.org/data/spl3smp_e/versions/6","No medidos. No se usa un producto satelital regional como dato predial."))
     caps={}
     if irm.get("area") and isinstance(irm.get("cos_pb"),(int,float)) and 0<=irm["cos_pb"]<=100:
@@ -810,11 +993,11 @@ def report_pdf(result):
     else:
         panel(fitz.Rect(36,167,559,492),"Entorno del predio · Sentinel-2",sat.get("image"),
               ("Captura "+sat.get("metrics",{}).get("acquisition_date","no disponible")+" | RGB 10 m | vista con margen de ~500 m; no es imagen en vivo.") if sat.get("image") else "Sin imagen válida; no se sustituye por fotografía genérica.")
-    slope=indexed.get("slope",{});geo=indexed.get("subsurface",{})
-    panel(fitz.Rect(36,503,292,727),"Pendiente · recorte catastral",slope.get("parcel_image"),
-          "Copernicus GLO-30 DSM (~30 m); no es levantamiento de terreno.")
-    panel(fitz.Rect(303,503,559,727),"Subsuelo · estudios cercanos",geo.get("image"),
-          "QUITO/GEO-299: observaciones históricas a 2 km; no ensayos del predio.")
+    slope=indexed.get("slope",{});elevation=indexed.get("elevation",{})
+    panel(fitz.Rect(36,503,292,727),"Elevación · buffer 500 m",elevation.get("image"),
+          elevation.get("metrics",{}).get("source_label","Modelo no disponible")+"; contexto regional, no levantamiento.")
+    panel(fitz.Rect(303,503,559,727),"Pendiente · buffer 500 m",slope.get("image"),
+          slope.get("metrics",{}).get("source_label","Modelo no disponible")+"; contexto regional, no levantamiento.")
     if result.get("satellite_url"):
         cover.insert_text((36,738),"Ver imagen de mayor detalle en Google Maps (externo, si disponible)",fontsize=9,color=(.10,.36,.60))
         cover.insert_link({"kind":fitz.LINK_URI,"from":fitz.Rect(36,728,404,741),"uri":result["satellite_url"]})
@@ -841,8 +1024,8 @@ def report_pdf(result):
         new("Localización del predio")
         image(result["map"]);text(result["parcel"]["source"],10)
     nonmap_started=False
-    for l in sorted(result["layers"],key=lambda x:not bool(x.get("image"))):
-        if l.get("image"):new(l["title"][:58])
+    for l in sorted(result["layers"],key=lambda x:not bool(x.get("image") or x["key"]=="subgrade")):
+        if l.get("image") or l["key"]=="subgrade":new(l["title"][:58])
         else:
             if not nonmap_started or y>665:new("Resultados y datos no disponibles")
             nonmap_started=True
@@ -855,6 +1038,24 @@ def report_pdf(result):
             text("Distribución de celdas: "+"; ".join(f"{c['label']}: {c['percent']}%" for c in l["metrics"]["classes"]),10)
         if l.get("image"):image(l["image"])
         text("Fuente: "+l["source"],10)
+        if l["key"] in ("elevation","slope"):
+            if l.get("metrics",{}).get("sources"):
+                for source in l["metrics"]["sources"]:
+                    for scope,tag in (("region","Buffer 500 m"),("parcel","Predio")):
+                        m=source[scope]
+                        if m.get("sufficient"):
+                            if l["key"]=="elevation":
+                                summary=f"cotas {m['elevation_min_m']}–{m['elevation_max_m']} m; desnivel {m['relief_m']} m"
+                            else:summary=f"pendiente mediana {m['slope_median_pct']}%; celdas >=30%: {m['slope_gt30_cell_pct']}%"
+                            text(f"{source['label']} | {tag}: {summary}; {m['cells']} celdas, cobertura {m['coverage_percent']}%.",10)
+                        else:text(f"{source['label']} | {tag}: cobertura/celdas insuficientes.",10)
+            if l.get("comparison_image"):
+                new(l["title"]+" · modelo comparativo")
+                text(l["comparison_detail"],10);image(l["comparison_image"]);text("Fuente: "+l["comparison_source"],10)
+            if l["key"]=="elevation" and l.get("profile_image"):
+                new("Perfiles regionales de elevación")
+                text("Transectos de celdas nativas por el entorno. Las franjas indican centros de celdas dentro del predio; no son secciones de obra.",10)
+                image(l["profile_image"]);text("Fuente: "+l["source"],10)
         if l["key"]=="subsurface" and l.get("metrics",{}).get("sites"):
             if l.get("profile_image"):
                 new("Perfil geotécnico histórico cercano")
@@ -920,7 +1121,7 @@ def combined_report(entries, project):
         layers={l["key"]:l for l in r["layers"]}
         line(f"Predio {r['irm']['predio']} | {r['irm'].get('parish') or 'Parroquia no detectada'}",True)
         line(f"Área catastral: {r['parcel'].get('area_m2') if r['parcel'].get('area_m2') is not None else 'No disponible'} m²")
-        for key in ("cadastre_context","slope","geology","subsurface","landslide","road_local","imagery","orthophoto"):
+        for key in ("cadastre_context","elevation","slope","subgrade","geology","subsurface","landslide","road_local","imagery","orthophoto"):
             l=layers.get(key)
             if l: line(l["title"]+": "+l["summary"])
         if r["recommendations"]: line("Paso prioritario de revisión: "+r["recommendations"][0]["title"])

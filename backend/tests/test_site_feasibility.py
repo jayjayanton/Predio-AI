@@ -168,3 +168,62 @@ def test_orthophoto_uses_verified_wms_and_rejects_missing_data(monkeypatch):
     assert r["image"] and r["metrics"]["valid_sample_percent"]==100
     transparent=True
     with pytest.raises(ValueError):sf.orthophoto(p,ref)
+
+
+def synthetic_terrain():
+    import numpy as np
+    from pyproj import Transformer
+    from rasterio.crs import CRS
+    from rasterio.transform import from_origin
+    from shapely.ops import transform
+    from app import site_feasibility as sf
+    ref=geographic(PILOT)
+    center=transform(sf.PROJECTION.transform,ref)
+    parcel_utm=box(center.x-60,center.y-60,center.x+60,center.y+60)
+    parcel=transform(Transformer.from_crs(32717,4326,always_xy=True).transform,parcel_utm)
+    # Exact plane: 24% east-west and 18% north-south = 30% grade.
+    yy,xx=np.indices((44,44))
+    z=2700+xx*7.2+yy*5.4
+    grid=z,from_origin(center.x-660,center.y+660,30,30),CRS.from_epsg(32717)
+    return grid,parcel,ref
+
+
+def test_terrain_native_stats_and_true_buffer():
+    import numpy as np
+    from app import site_feasibility as sf
+    grid,parcel,ref=synthetic_terrain()
+    e=sf.terrain_grid_evidence(grid,parcel,ref)
+    assert e["parcel"]["cells"]==16
+    assert e["parcel"]["slope_median_pct"]==30.0
+    assert e["parcel"]["relief_m"]==37.8
+    assert 1000<e["region"]["cells"]<1300
+    assert e["region"]["slope_median_pct"]==30.0
+    assert e["region"]["coverage_percent"]==100
+    point=sf.terrain_grid_evidence(grid,None,ref)
+    assert not point["parcel"]["sufficient"] and point["parcel"]["cells"]==0
+    assert 850<point["region"]["cells"]<900
+    z,aff,crs=grid
+    z=z.copy();z[20:24,20:24]=np.nan
+    assert not sf.terrain_grid_evidence((z,aff,crs),parcel,ref)["parcel"]["sufficient"]
+
+
+def test_regional_terrain_comparison_and_fallback(monkeypatch):
+    from app import site_feasibility as sf
+    grid,parcel,ref=synthetic_terrain()
+    monkeypatch.setattr(sf,"read_igm_terrain",lambda _b:grid)
+    monkeypatch.setattr(sf,"read_copernicus_terrain",lambda _b:grid)
+    bounds=sf.bbox_for(parcel,500)
+    layers=sf.terrain_layers(bounds,parcel,ref)
+    assert [l["key"] for l in layers]==["elevation","slope"]
+    assert all(l["metrics"]["buffer_m"]==500 and l["metrics"]["source_label"]=="IGM MDT 30 m" for l in layers)
+    assert all(l["image"] and l["comparison_image"] and len(l["metrics"]["sources"])==2 for l in layers)
+    assert layers[0]["profile_image"]
+    assert all(not l.get("parcel_image") for l in layers)
+    screen=sf.subgrade_screening(layers,parcel)
+    assert screen["status"]=="review" and all(v is None for v in screen["metrics"].values())
+    def fail(_b):raise ValueError("source unavailable")
+    monkeypatch.setattr(sf,"read_igm_terrain",fail)
+    fallback=sf.terrain_layers(bounds,parcel,ref)
+    assert all(l["metrics"]["source_label"]=="Copernicus DSM ~30 m" and not l.get("comparison_image") for l in fallback)
+    monkeypatch.setattr(sf,"read_copernicus_terrain",fail)
+    assert all(l["status"]=="unavailable" for l in sf.terrain_layers(bounds,parcel,ref))
