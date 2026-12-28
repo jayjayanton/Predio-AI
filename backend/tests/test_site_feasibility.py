@@ -44,3 +44,63 @@ def test_report_has_real_map_and_preliminary_caveat():
         assert "Estudio preliminar condicionado" in text
         assert "24,000.00" in text
         assert "Obtener topografía" in text and any(p.get_images() for p in doc)
+
+
+def test_exact_parcel_clip_masks_raster_outside_and_holes():
+    import io
+    import numpy as np
+    from PIL import Image
+    from shapely.geometry import Polygon
+    parcel=Polygon([(0.1,0.1),(.9,.1),(.9,.9),(.1,.9)],holes=[[(.4,.4),(.6,.4),(.6,.6),(.4,.6)]])
+    img=chart((0,0,1,1),parcel,None,raster=(np.full((10,10,3),(150,30,50),dtype=np.uint8),(0,0,1,1)),clip_to_parcel=True)
+    im=Image.open(io.BytesIO(base64.b64decode(img)))
+    assert im.getpixel((24+245,47+245))==(238,241,238) # hole
+    assert im.getpixel((24+10,47+100))==(238,241,238) # exterior
+    assert im.getpixel((24+100,47+100))==(150,30,50) # interior
+
+
+def test_sentinel_url_allowlist():
+    import pytest
+    from app.site_feasibility import sentinel_asset
+    item={"assets":{"visual":{"href":"https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/a/TCI.tif"}}}
+    assert sentinel_asset(item,"visual").endswith("TCI.tif")
+    for url in ["http://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/a.tif","https://example.org/a.tif","https://sentinel-cogs.s3.us-west-2.amazonaws.com@evil.org/sentinel-s2-l2a-cogs/a.tif"]:
+        item["assets"]["visual"]["href"]=url
+        with pytest.raises(ValueError): sentinel_asset(item,"visual")
+
+
+def test_batch_automatic_results_and_failed_irm(monkeypatch):
+    import time
+    from fastapi.testclient import TestClient
+    from app import main
+    from app.site_feasibility import combined_report
+    async def fake_analyze(irm, project):
+        result={"irm":irm,"project":"Vivienda","generated_at":"2026-12-28","reference":None,"parcel":{"note":"Referencia","source":"https://example.org","area_m2":1000},"capacity":{},"layers":[],"recommendations":[],"conclusion":"Preliminar","map":None}
+        result["pdf"]=base64.b64encode(report_pdf(result)).decode()
+        return result
+    monkeypatch.setattr(main,"analyze_site",fake_analyze)
+    main._SITE_JOBS.clear()
+    with TestClient(main.app) as client:
+        first=sample_pdf()
+        with fitz.open(stream=first,filetype="pdf") as d:
+            p=d[0]
+            rect=p.search_for("247315")[0]
+            p.add_redact_annot(rect,fill=(1,1,1));p.apply_redactions()
+            p.insert_text((220,70),"247316",fontsize=8)
+            second=d.tobytes()
+        r=client.post("/api/site-feasibility/jobs",files=[("files",("one.pdf",first,"application/pdf")),("files",("two.pdf",second,"application/pdf")),("files",("dup.pdf",first,"application/pdf")),("files",("bad.pdf",b"bad","application/pdf"))],data={"project":"housing"})
+        assert r.status_code==202,r.text
+        uri="/api/site-feasibility/jobs/"+r.json()["job_id"]
+        for _ in range(100):
+            response=client.get(uri);data=response.json()
+            if data["status"]!="processing":break
+            time.sleep(.02)
+        assert data["status"]=="completed"
+        assert [e["status"] for e in data["entries"]]==["completed","completed","duplicate","failed"]
+        assert "irm" not in data["entries"][0] and "OMITIR TITULAR" not in str(data)
+        assert data["finished_count"]==4 and response.headers["cache-control"]=="no-store"
+        with fitz.open(stream=base64.b64decode(data["pdf"]),filetype="pdf") as doc:
+            assert [e[1] for e in doc.get_toc()]==["Resumen comparativo","Predio 247315","Predio 247316"]
+            assert "247315" in doc[0].get_text() and "247316" in doc[0].get_text()
+        assert client.get("/api/site-feasibility/jobs/invalid").status_code==404
+    main._SITE_JOBS.clear()

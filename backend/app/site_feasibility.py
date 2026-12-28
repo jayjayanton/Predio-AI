@@ -4,18 +4,19 @@ from __future__ import annotations
 import asyncio
 import base64
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import io
 import math
 import re
 import textwrap
+from urllib.parse import urlparse
 
 import fitz
 import httpx
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from pyproj import Geod
-from shapely.geometry import Point, box, shape
+from shapely.geometry import Point, box, shape, mapping
 from shapely.ops import transform, unary_union
 from shapely import make_valid
 from shapely.errors import GEOSException
@@ -28,6 +29,8 @@ PUGS = BASE + "web_reference_dmot/plan_de_uso_y_gestion_del_suelo_2024/MapServer
 IIGE = "https://capas.geoenergia.gob.ec/arcgis/rest/services/GEOLOGIA_100k_v/MapServer/"
 IIGE_GENERAL = "https://capas.geoenergia.gob.ec/arcgis/rest/services/Geologia_General/MapServer/0"
 DEM_SOURCE = "https://copernicus-dem-30m.s3.amazonaws.com/"
+STAC = "https://earth-search.aws.element84.com/v1/search"
+SENTINEL_INFO = "https://registry.opendata.aws/sentinel-2-l2a-cogs/"
 DEM_INFO = "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"
 PROJECT_TYPES = {"apartments": "Conjunto de departamentos", "housing": "Vivienda residencial", "subdivision": "Urbanización / subdivisión", "commercial": "Proyecto comercial"}
 HAZARD_COLORS = {"muy alto":"#ab4b40","alto":"#d98648","moderado":"#e2bb5e","medio":"#e2bb5e","bajo":"#77a879","muy bajo":"#428567"}
@@ -202,7 +205,7 @@ def font(size):
         return ImageFont.load_default(size=size)
 
 
-def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title=""):
+def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title="", clip_to_parcel=False):
     """Original north-up data map. Only supplied source geometry/pixels are drawn."""
     width, height = 800, 600
     w,s,e,n = bounds
@@ -219,9 +222,14 @@ def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title=""):
     d.rectangle((x0,y0,x0+side,y0+side),fill="#e6eae5",outline="#a4b4a9")
     if raster:
         arr,rb = raster
-        ix,iy=xy(rb[0],rb[3]); jx,jy=xy(rb[2],rb[1])
-        im.paste(Image.fromarray(arr).resize((max(1,int(jx-ix)),max(1,int(jy-iy))),Image.Resampling.NEAREST), (int(ix),int(iy)))
-        d=ImageDraw.Draw(im)
+        # Sample only inside the map frame. Affine transform keeps raster pixels
+        # aligned with the vector outline, even on the close-up map.
+        src=Image.fromarray(arr)
+        sx,sy=src.width/(rb[2]-rb[0]),src.height/(rb[3]-rb[1])
+        viewport=src.transform((side,side),Image.Transform.AFFINE,
+            ((e-w)*sx/side,0,(w-rb[0])*sx,0,(n-s)*sy/side,(rb[3]-n)*sy),
+            resample=Image.Resampling.NEAREST,fillcolor=(220,223,221))
+        im.paste(viewport,(x0,y0)); d=ImageDraw.Draw(im)
     clip=box(w,s,e,n)
     def draw_geom(g,color,outline=False):
         g=g.intersection(clip)
@@ -240,6 +248,17 @@ def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title=""):
         elif hasattr(g,"geoms"):
             for part in g.geoms: draw_geom(part,color,outline)
     for g,c in overlays: draw_geom(g,c)
+    if clip_to_parcel and parcel is not None:
+        mask=Image.new("L",im.size); md=ImageDraw.Draw(mask)
+        parts=[parcel] if parcel.geom_type=="Polygon" else list(parcel.geoms)
+        for part in parts:
+            md.polygon([xy(*p[:2]) for p in part.exterior.coords],fill=255)
+            for ring in part.interiors: md.polygon([xy(*p[:2]) for p in ring.coords],fill=0)
+        blank=Image.new("RGB",im.size,"#eef1ee")
+        # Preserve title/legend outside the frame.
+        frame=Image.new("L",im.size);ImageDraw.Draw(frame).rectangle((x0,y0,x0+side,y0+side),fill=255)
+        from PIL import ImageChops
+        im.paste(blank,(0,0),ImageChops.subtract(frame,mask));d=ImageDraw.Draw(im)
     if parcel is not None: draw_geom(parcel,"#143b4b",True)
     if ref is not None:
         px,py=xy(ref.x,ref.y)
@@ -248,7 +267,7 @@ def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title=""):
     d.polygon([(x0+side-28,y0+8),(x0+side-38,y0+31),(x0+side-28,y0+25),(x0+side-18,y0+31)],fill="#183d37")
     d.text((x0+side-33,y0+33),"N",font=font(14),fill="#183d37")
     meters=Geod(ellps="WGS84").inv(w,center_y,e,center_y)[2]
-    bar=100 if meters>=400 else 50
+    bar=max(1, next((b for b in (500,250,100,50,25,10,5,2,1) if b<=meters/3),1))
     bl=side*bar/meters
     d.line((x0,y0+side+20,x0+bl,y0+side+20),width=4,fill="#183d37")
     d.text((x0,y0+side+25),f"{bar} m · WGS84",font=font(13),fill="#183d37")
@@ -268,12 +287,12 @@ def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title=""):
 class CogReader(io.RawIOBase):
     """Small bounded HTTP range cache for public COGs. Never downloads full tiles."""
     BLOCK=512*1024
-    def __init__(self,url,client):
+    def __init__(self,url,client,max_size=150_000_000):
         self.client=client;self.url=url;self.pos=0;self.cache=OrderedDict()
         r=client.get(url,headers={"Range":"bytes=0-0"})
         if r.status_code!=206: raise OSError("COG sin acceso por rango")
         self.size=int(r.headers["Content-Range"].split("/")[-1])
-        if not 0<self.size<150_000_000: raise OSError("COG fuera de rango")
+        if not 0<self.size<max_size: raise OSError("COG fuera de rango")
         self.blocks=0
     def readable(self): return True
     def seekable(self): return True
@@ -348,8 +367,93 @@ def terrain(bounds,parcel,ref):
                  "slope_gt30_cell_pct":round(float(np.mean(values>=30)*100),1),
                  "classes":[{"label":l,"percent":round(float(np.mean(classes[sel]==i)*100),1)} for i,l in enumerate(SLOPE_LABELS)]}
         summary=f"Mediana de pendiente: {metrics['slope_median_pct']}%; elevación {metrics['elevation_min_m']}–{metrics['elevation_max_m']} m. {metrics['cells']} celdas de ~30 m."
-    return {"key":"slope","title":"Topografía y pendiente","status":"available","summary":summary,"metrics":metrics,"image":im,
+    clipped=chart(bbox_for(parcel,30),parcel,None,raster=(rgb,rb),legend=legend,title="Pendiente (%) · recorte catastral",clip_to_parcel=True) if parcel is not None else None
+    return {"key":"slope","title":"Topografía y pendiente","status":"available","summary":summary,"metrics":metrics,"image":im,"parcel_image":clipped,
             "source":DEM_INFO,"detail":"Copernicus GLO-30 DSM (~30 m); representa superficie, incluso vegetación y edificaciones. Clases indicativas, no límites normativos. Muestreo por centro de celda; no es un levantamiento ni determina área edificable."}
+
+
+def sentinel_asset(item, key):
+    """Never fetch an arbitrary STAC URL; only the public Sentinel COG bucket."""
+    href=item["assets"][key]["href"]
+    u=urlparse(href)
+    if u.scheme!="https" or u.netloc!="sentinel-cogs.s3.us-west-2.amazonaws.com" or not u.path.startswith("/sentinel-s2-l2a-cogs/") or not u.path.endswith(".tif") or u.query or u.fragment:
+        raise ValueError("Activo Sentinel no permitido")
+    return href
+
+
+def satellite_window(client, url, bounds, size, bands):
+    """Read the small source window only; reproject to the exact WGS84 extent."""
+    import rasterio
+    from rasterio.warp import transform_bounds, reproject, Resampling
+    from rasterio.windows import from_bounds, Window
+    from rasterio.transform import from_bounds as grid
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
+        with rasterio.open(url,opener=lambda path,mode="rb": CogReader(url,client,1_000_000_000)) as ds:
+            if ds.crs is None or ds.count<len(bands): raise ValueError("Imagen sin referencia válida")
+            win=from_bounds(*transform_bounds("EPSG:4326",ds.crs,*bounds),ds.transform)
+            x,y=math.floor(win.col_off),math.floor(win.row_off)
+            win=Window(x,y,math.ceil(win.col_off+win.width)-x,math.ceil(win.row_off+win.height)-y)
+            if win.width*win.height>250_000: raise ValueError("Ventana satelital demasiado extensa")
+            win=win.intersection(Window(0,0,ds.width,ds.height))
+            source=ds.read(bands,window=win)
+            destination=np.zeros((len(bands),size,size),dtype=np.uint8)
+            for i in range(len(bands)):
+                reproject(source[i],destination[i],src_transform=ds.window_transform(win),src_crs=ds.crs,
+                          dst_transform=grid(*bounds,size,size),dst_crs="EPSG:4326",
+                          resampling=Resampling.nearest,src_nodata=0,dst_nodata=0)
+            return destination
+
+
+def satellite_imagery(bounds, parcel, ref):
+    """Query recent public L2A imagery on demand; validate locally using SCL."""
+    from rasterio.features import geometry_mask
+    from rasterio.transform import from_bounds as grid
+    target=parcel if parcel is not None else ref.buffer(.0002)
+    now=datetime.now(timezone.utc)
+    query_bbox=bbox_for(target,20)
+    # 180 days, bounded number of scenes. Prefer a recent usable observation.
+    time_range=f"{(now-timedelta(days=180)).date()}T00:00:00Z/{now.date()}T23:59:59Z"
+    with httpx.Client(timeout=10,follow_redirects=False) as client:
+        with client.stream("GET",STAC,params={"collections":"sentinel-2-l2a","bbox":",".join(map(str,query_bbox)),
+                            "datetime":time_range,"limit":100}) as response:
+            response.raise_for_status()
+            content=bytearray()
+            for chunk in response.iter_bytes():
+                content.extend(chunk)
+                if len(content)>3_000_000: raise ValueError("Catálogo satelital demasiado extenso")
+        import json
+        items=json.loads(content).get("features",[])
+        items=[f for f in items if f.get("collection")=="sentinel-2-l2a" and f.get("geometry") and shape(f["geometry"]).covers(target)]
+        latest=sorted(items,key=lambda f:f["properties"].get("datetime",""),reverse=True)
+        cloudy=sorted(items,key=lambda f:f["properties"].get("eo:cloud_cover",100))
+        choices=list({f["id"]:f for f in latest[:2]+cloudy[:5]}.values())
+        # Actual size approximates native 10m resolution. Reprojection is nearest
+        # neighbour; do not invent detail or fill obscured pixels.
+        size=max(20,min(300,math.ceil(max(bounds[2]-bounds[0],bounds[3]-bounds[1])*111320/10)))
+        mask=geometry_mask([mapping(target)],out_shape=(size,size),transform=grid(*bounds,size,size),invert=True)
+        if not mask.any(): raise ValueError("Predio menor que la resolución de la imagen")
+        for item in choices:
+            try:
+                scl=satellite_window(client,sentinel_asset(item,"scl"),bounds,size,[1])[0]
+                valid=np.isin(scl,[4,5,6])
+                if np.mean(valid[mask])<.8: continue
+                rgb=satellite_window(client,sentinel_asset(item,"visual"),bounds,size,[1,2,3]).transpose(1,2,0)
+                valid &= np.any(rgb!=0,axis=2)
+                coverage=float(np.mean(valid[mask]))
+                if coverage<.8: continue
+                rgb[~valid]=(181,184,185)
+                date=item["properties"]["datetime"][:10]
+                legend=[("RGB · Sentinel-2","#42664a"),("Nube/sombra/sin dato","#b5b8b9")]
+                im=chart(bounds,parcel,ref,raster=(rgb,bounds),legend=legend,title="Imagen satelital RGB · "+date)
+                clipped=chart(bbox_for(parcel,30),parcel,None,raster=(rgb,bounds),legend=legend,title="Imagen RGB · recorte catastral",clip_to_parcel=True) if parcel is not None else None
+                return {"key":"imagery","title":"Imagen satelital en color real","status":"available",
+                        "summary":f"Captura {date} · {coverage*100:.0f}% de píxeles de muestra útiles en {'el predio' if parcel is not None else 'el entorno del punto'}.",
+                        "source":SENTINEL_INFO,"detail":"Datos modificados de Copernicus Sentinel-2 L2A (10 m RGB; clasificación de escena 20 m). Consulta bajo demanda, no imagen en directo. Gris: nube, sombra, clasificación no aceptada o sin dato. No es ortofoto ni permite identificar linderos físicos.",
+                        "metrics":{"acquisition_date":date,"scene_id":item["id"],"valid_sample_percent":round(coverage*100,1),"resolution_m":10},
+                        "image":im,"parcel_image":clipped}
+            except (httpx.HTTPError,OSError,ValueError,KeyError,TypeError,RuntimeError):
+                continue
+    raise ValueError("Sin escena Sentinel-2 utilizable en la búsqueda acotada.")
 
 
 LAYERS = [
@@ -421,7 +525,8 @@ async def layer_result(client, layer, bounds, parcel, ref, sem):
                 "GeoQuito PUGS 2024; referencia cartográfica. No prueba cobertura completa, seguridad, derecho de vía, acceso legal ni autorización.")
         if repaired: detail += f" {repaired} geometrías de fuente con autointersecciones se repararon para la visualización y cálculo preliminar; revisar contra cartografía oficial."
         im=chart(bounds,parcel,ref,overlays=overlays,legend=[(k,v) for k,v in categories.items()],title=title) if features else None
-        return {"key":key,"title":title,"status":"available" if features else "no_features","summary":summary,"metrics":m,"detail":detail,"source":url,"image":im}
+        clipped=chart(bbox_for(parcel,30),parcel,None,overlays=overlays,legend=list(categories.items()),title=title+" · recorte",clip_to_parcel=True) if kind=="polygon" and parcel is not None and hits else None
+        return {"key":key,"title":title,"status":"available" if features else "no_features","summary":summary,"metrics":m,"detail":detail,"source":url,"image":im,"parcel_image":clipped}
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, GEOSException):
         return unavailable(key,title,url)
 
@@ -466,7 +571,7 @@ async def analyze(irm,project):
         parcel,note=await retrieve_parcel(client,irm,ref)
         target=parcel if parcel is not None else ref
         if target is None:
-            layers=[unavailable("slope","Topografía y pendiente",DEM_INFO,"No hay localización suficiente.")]+[unavailable(k,t,u,"No hay localización suficiente.") for k,t,u,*_ in LAYERS]
+            layers=[unavailable("imagery","Imagen satelital en color real",SENTINEL_INFO,"No hay localización suficiente."),unavailable("slope","Topografía y pendiente",DEM_INFO,"No hay localización suficiente.")]+[unavailable(k,t,u,"No hay localización suficiente.") for k,t,u,*_ in LAYERS]
         else:
             bounds=bbox_for(target)
             sem=asyncio.Semaphore(4)
@@ -475,7 +580,12 @@ async def analyze(irm,project):
                     return await asyncio.to_thread(terrain,bounds,parcel,ref)
                 except Exception:
                     return unavailable("slope","Topografía y pendiente",DEM_INFO,"No se pudo leer el DEM de superficie para esta ubicación.")
-            layers=await asyncio.gather(slope(),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
+            async def imagery():
+                try:
+                    return await asyncio.to_thread(satellite_imagery,bounds,parcel,ref)
+                except Exception:
+                    return unavailable("imagery","Imagen satelital en color real",SENTINEL_INFO,"No se obtuvo una escena utilizable en la búsqueda reciente. No se sustituye por una imagen simulada.")
+            layers=await asyncio.gather(imagery(),slope(),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
     layers=list(layers)
     layers.append(unavailable("moisture","Humedad del suelo y nivel freático","https://nsidc.org/data/spl3smp_e/versions/6","No medidos. No se usa un producto satelital regional como dato predial."))
     caps={}
@@ -524,6 +634,31 @@ def report_pdf(result):
         if y>705:new("Continuación del informe")
         text(title,14,True)
     irm=result["irm"]
+    # Independent cover: no reuse of municipal branding or owner data.
+    cover=doc.new_page(width=595,height=842)
+    cover.draw_rect(fitz.Rect(0,0,595,155),color=None,fill=(.07,.23,.22))
+    cover.insert_text((36,31),"PREDIOAI  |  ANÁLISIS TERRITORIAL",fontsize=10,color=(1,1,1))
+    cover.insert_text((36,64),"Informe de prefactibilidad",fontsize=25,fontname="hebo",color=(1,1,1))
+    cover.insert_text((36,93),f"Predio {irm['predio']}  |  {result['project']}",fontsize=14,color=(1,1,1))
+    cover.insert_textbox(fitz.Rect(36,108,559,146),f"{irm.get('parish') or 'Parroquia no detectada'}  /  {irm.get('sector') or 'Sector no detectado'}  |  Consulta {result['generated_at'][:10]}",fontsize=11,color=(.88,.94,.92))
+    indexed={l["key"]:l for l in result["layers"]}
+    def panel(rect,label,data,description):
+        cover.draw_rect(rect,color=(.83,.88,.85),fill=(.96,.97,.96),width=.7)
+        cover.insert_text((rect.x0+10,rect.y0+20),label,fontsize=11,fontname="hebo",color=(.07,.23,.22))
+        ir=fitz.Rect(rect.x0+7,rect.y0+29,rect.x1-7,rect.y1-35)
+        if data: cover.insert_image(ir,stream=base64.b64decode(data),keep_proportion=True)
+        else: cover.insert_textbox(ir,"No disponible en esta consulta",fontsize=12,align=1,color=(.35,.42,.39))
+        cover.insert_textbox(fitz.Rect(rect.x0+9,rect.y1-31,rect.x1-9,rect.y1-3),description,fontsize=8,color=(.25,.36,.31))
+    sat=indexed.get("imagery",{})
+    panel(fitz.Rect(36,167,559,492),"Imagen real del sitio · Sentinel-2",sat.get("parcel_image") or sat.get("image"),
+          ("Captura "+sat.get("metrics",{}).get("acquisition_date","no disponible")+" | RGB 10 m | Copernicus Sentinel-2; consulta bajo demanda, no en vivo.") if sat.get("image") else "Sin imagen válida; no se sustituye por fotografía genérica.")
+    slope=indexed.get("slope",{});geo=indexed.get("geology",{})
+    panel(fitz.Rect(36,503,292,727),"Pendiente · recorte catastral",slope.get("parcel_image"),
+          "Copernicus GLO-30 DSM (~30 m); no es levantamiento de terreno.")
+    panel(fitz.Rect(303,503,559,727),"Geología · recorte catastral",geo.get("parcel_image"),
+          "IIGE, unidad superficial cartografiada; no es un perfil de subsuelo.")
+    cover.insert_textbox(fitz.Rect(36,744,559,795),result["conclusion"],fontsize=11,fontname="hebo",color=(.10,.20,.18))
+    cover.insert_text((36,816),"PredioAI  |  Evaluación preliminar  |  1",fontsize=9,color=(.35,.42,.39))
     new("Informe de prefactibilidad territorial")
     text(f"Predio {irm['predio']}  |  {irm.get('sector') or 'Sector no identificado'}  |  {irm.get('parish') or 'Parroquia no identificada'}",14,True)
     text(f"Escenario: {result['project']}  ·  IRM: {irm.get('date') or 'fecha no detectada'}  ·  Consulta: {result['generated_at'][:10]}")
@@ -558,4 +693,58 @@ def report_pdf(result):
             text("Distribución de celdas: "+"; ".join(f"{c['label']}: {c['percent']}%" for c in l["metrics"]["classes"]),10)
         if l.get("image"):image(l["image"])
         text("Fuente: "+l["source"],10)
-    return doc.tobytes(garbage=4,deflate=True)
+        if l.get("parcel_image"):
+            new("Recorte catastral: "+l["title"][:43])
+            image(l["parcel_image"])
+            text("Recorte visual a la geometría catastral municipal; el exterior se excluye. No aumenta la resolución de la fuente.",10)
+            text(l["detail"],10)
+            if l.get("metrics",{}).get("scene_id"):
+                text("Escena: "+l["metrics"]["scene_id"],10)
+            text("Fuente: "+l["source"],10)
+    data=doc.tobytes(garbage=4,deflate=True);doc.close()
+    return data
+
+
+def combined_report(entries, project):
+    """Comparison and full reports in upload order; no unsupported ranking or totals."""
+    doc=fitz.open()
+    page=None;y=0
+    def new():
+        nonlocal page,y
+        page=doc.new_page(width=595,height=842)
+        page.draw_rect(fitz.Rect(0,0,595,100),color=None,fill=(.07,.23,.22))
+        page.insert_text((36,32),"PREDIOAI  |  CARTERA DE PREDIOS",fontsize=10,color=(1,1,1))
+        page.insert_text((36,63),"Prefactibilidad territorial comparativa",fontsize=20,fontname="hebo",color=(1,1,1))
+        page.insert_text((36,84),PROJECT_TYPES[project],fontsize=11,color=(1,1,1))
+        y=116
+    def line(value,bold=False):
+        nonlocal y
+        for t in textwrap.wrap(str(value),83) or [""]:
+            if y>785:new()
+            page.insert_text((36,y),t,fontsize=11,fontname="hebo" if bold else "helv",color=(.10,.20,.18));y+=16
+        y+=5
+    new()
+    line(f"IRM recibidos: {len(entries)} | Estudios completados: {sum(e['status']=='completed' for e in entries)}",True)
+    line("Comparación preliminar. No se suman superficies ni se presume que los predios sean contiguos, compatibles o que puedan unificarse. Las diferencias de cobertura y resolución limitan la comparación.")
+    for entry in entries:
+        if y>640:new()
+        r=entry.get("result")
+        if not r:
+            line(f"IRM {entry['index']+1}: {entry['status']}",True);line(entry.get("error","Sin estudio."));continue
+        layers={l["key"]:l for l in r["layers"]}
+        line(f"Predio {r['irm']['predio']} | {r['irm'].get('parish') or 'Parroquia no detectada'}",True)
+        line(f"Área catastral: {r['parcel'].get('area_m2') if r['parcel'].get('area_m2') is not None else 'No disponible'} m²")
+        for key in ("slope","geology","landslide","road_local","imagery"):
+            l=layers.get(key)
+            if l: line(l["title"]+": "+l["summary"])
+        if r["recommendations"]: line("Paso prioritario de revisión: "+r["recommendations"][0]["title"])
+    toc=[[1,"Resumen comparativo",1]]
+    for entry in entries:
+        if entry.get("result"):
+            r=entry["result"]
+            toc.append([1,"Predio "+r["irm"]["predio"],len(doc)+1])
+            with fitz.open(stream=base64.b64decode(r["pdf"]),filetype="pdf") as individual:
+                doc.insert_pdf(individual)
+    doc.set_toc(toc)
+    data=doc.tobytes(garbage=4,deflate=True);doc.close()
+    return data

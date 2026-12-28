@@ -350,6 +350,7 @@ Additional constraints:
 **PredioAI · Vivienda, planos y proyectos · Quito, Ecuador · Product pilot**
 
 ### Análisis territorial (prefactibilidad)
-Estudia un terreno con un IRM sin planos, visualiza pendiente, geología,
-amenazas y accesos, y descarga un informe territorial con mapas y recomendaciones.
+Carga uno o hasta cinco IRM sin planos: el análisis comienza automáticamente,
+recorta imagen satelital, pendiente y geología al catastro, compara predios y
+descarga informes individuales o un PDF conjunto con mapas y recomendaciones.
 Consulta [la metodología y sus límites](docs/SITE_FEASIBILITY.md).

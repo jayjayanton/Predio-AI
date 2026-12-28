@@ -80,7 +80,7 @@ origins = os.getenv(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"]
 )
 app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
@@ -642,3 +642,121 @@ async def site_feasibility_example(project: str = "apartments"):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
         _SITE_SLOT.release()
+
+# A bounded, process-local job queue. A browser can poll while the backend
+# continues processing. No raw PDF bytes, filenames or owner data are retained.
+import time
+import secrets
+from fastapi.responses import JSONResponse
+from .site_feasibility import PROJECT_TYPES as SITE_PROJECT_TYPES, combined_report as combined_site_report
+
+_SITE_JOBS = {}
+_SITE_JOB_TTL = 20 * 60
+_SITE_MAX_FILES = 5
+_SITE_MAX_TOTAL = 30 * 1024 * 1024
+
+
+def _prune_site_jobs(make_room=False):
+    now=time.monotonic()
+    for key, job in list(_SITE_JOBS.items()):
+        if job.get("finished") is not None and now-job["finished"]>_SITE_JOB_TTL:
+            del _SITE_JOBS[key]
+    # Limit retained, token-protected reports on the small Render instance.
+    while make_room and len(_SITE_JOBS)>=3:
+        old=next((key for key,job in _SITE_JOBS.items() if job.get("finished") is not None),None)
+        if old is None: break
+        del _SITE_JOBS[old]
+
+
+async def _process_site_job(job, entries, project):
+    try:
+        for entry in entries:
+            if job["cancel_requested"]:
+                if entry["status"]=="pending":
+                    entry.update(status="cancelled",error="Estudio cancelado antes de iniciar.")
+                continue
+            if entry["status"]!="pending": continue
+            job["current_index"]=entry["index"]
+            entry["status"]="processing"
+            try:
+                entry["result"]=await analyze_site(entry.pop("irm"),project)
+                entry["status"]="completed"
+            except Exception:
+                entry.update(status="failed",error="No se pudo completar la consulta territorial de este IRM.")
+        if len(entries)>1 and any(e["status"]=="completed" for e in entries):
+            try:
+                report=await run_in_threadpool(combined_site_report,entries,project)
+                import base64
+                job["pdf"]=base64.b64encode(report).decode("ascii")
+            except Exception:
+                job["warning"]="No se generó el PDF conjunto; los informes individuales siguen disponibles."
+        job["status"]="cancelled" if job["cancel_requested"] else "completed"
+    finally:
+        for entry in entries: entry.pop("irm",None)
+        job["current_index"]=None
+        job["finished"]=time.monotonic()
+        if job["status"]=="processing": job["status"]="failed"
+        _SITE_SLOT.release()
+
+
+@app.post("/api/site-feasibility/jobs",status_code=202)
+async def start_site_job(files: list[UploadFile] = File(default=[]), project: str = Form("apartments"), example: bool = Form(False)):
+    if project not in SITE_PROJECT_TYPES:
+        raise HTTPException(status_code=422,detail="Tipología de proyecto no válida.")
+    if (example and files) or (not example and not 1<=len(files)<=_SITE_MAX_FILES):
+        raise HTTPException(status_code=422,detail="Selecciona de 1 a 5 IRM PDF (o el ejemplo).")
+    if not _SITE_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=503,detail="Hay otro estudio territorial en proceso. Intenta en un momento.")
+    started=False
+    try:
+        _prune_site_jobs(make_room=True)
+        entries=[];seen=set();total=0
+        if example: entries=[{"index":0,"status":"pending","predio":SITE_PILOT["predio"],"irm":deepcopy(SITE_PILOT)}]
+        else:
+            for index,file in enumerate(files):
+                entry={"index":index,"status":"pending"}
+                content=await file.read(MAX_UPLOAD+1)
+                total+=len(content)
+                if total>_SITE_MAX_TOTAL:
+                    raise HTTPException(status_code=413,detail="Los IRM no pueden superar 30 MB en conjunto.")
+                try:
+                    irm=await run_in_threadpool(parse_site_irm,content)
+                    pid=irm["predio"]
+                    entry["predio"]=pid
+                    if pid in seen:
+                        entry.update(status="duplicate",error="Predio repetido; se usa el primer IRM de este predio.")
+                    else:
+                        seen.add(pid);entry["irm"]=irm
+                except (ValueError,RuntimeError,TypeError):
+                    entry.update(status="failed",error="No se reconoció un IRM de Quito con texto seleccionable y número de predio único (máx. 15 MB y 20 páginas).")
+                entries.append(entry)
+        token=secrets.token_urlsafe(32)
+        job={"status":"processing","entries":entries,"current_index":None,"cancel_requested":False,"finished":None}
+        _SITE_JOBS[token]=job
+        job["task"]=asyncio.create_task(_process_site_job(job,entries,project))
+        started=True
+        return JSONResponse({"job_id":token,"total":len(entries)},status_code=202,headers={"Cache-Control":"no-store"})
+    finally:
+        if not started: _SITE_SLOT.release()
+
+
+@app.get("/api/site-feasibility/jobs/{token}")
+async def site_job_status(token: str):
+    _prune_site_jobs()
+    job=_SITE_JOBS.get(token)
+    if not job: raise HTTPException(status_code=404,detail="El estudio expiró o el servicio se reinició. Vuelve a cargar los IRM.")
+    terminal=job["status"]!="processing"
+    entries=[{k:v for k,v in e.items() if k!="irm" and (k!="result" or terminal)} for e in job["entries"]]
+    result={"status":job["status"],"entries":entries,"current_index":job["current_index"],"total":len(entries),
+            "finished_count":sum(e["status"] not in ("pending","processing") for e in entries)}
+    if terminal:
+        result.update(pdf=job.get("pdf"),warning=job.get("warning"))
+    return JSONResponse(result,headers={"Cache-Control":"no-store"})
+
+
+@app.delete("/api/site-feasibility/jobs/{token}")
+async def cancel_site_job(token: str):
+    job=_SITE_JOBS.get(token)
+    if not job: raise HTTPException(status_code=404,detail="El estudio ya no está disponible.")
+    if job["status"]=="processing": job["cancel_requested"]=True
+    return JSONResponse({"status":job["status"],"cancel_requested":job["cancel_requested"]},headers={"Cache-Control":"no-store"})
