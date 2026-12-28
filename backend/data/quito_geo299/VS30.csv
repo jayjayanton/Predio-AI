@@ -1,0 +1,83 @@
+LOCA_ID,VS30_TOP,VS30_BASE,VS30_VAL,VS30_COM
+B_FALC_2017_S1,,,211.39,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S2,,,240.99,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S3,,,344.59,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S4,,,299.41,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S5,,,269.81,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S6,,,241.89,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S7,,,437.42,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S8,,,227.62,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S9,,,280,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S10,,,315,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S11,,,225,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S12,,,220,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S13,,,260,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S14,,,300,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S15,,,315,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S16,,,315,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S17,,,320,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S18,,,310,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S19,,,340,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S20,,,300,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S21,,,285,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S22,,,275,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S23,,,577.75,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S24,,,398.12,Value as found in the source corrected to the nearest 1 m/s
+B_FALC_2017_S25,,,466.27,Value as found in the source corrected to the nearest 1 m/s
+R_VALV_2002_H1,0,16.5,408.7140026,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H2,0,26,340.2324999,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H3,0,20,297.7238259,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H4,0,14,424.8947791,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H5,0,10,451.3789353,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H6,0,15,402.3740561,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H8,0,25,326.8281239,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H9,0,25,367.7265649,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H10,0,29,323.6568083,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H11,0,15,357.3635383,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H12,0,13,369.4994946,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H13,0,28,350.1264947,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H14,0,13,447.7910809,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H15,0,20,424.3394457,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H16,0,15,363.5809259,"Value extrapolated to 30 meter using source data (Boore,2004)"
+R_VALV_2002_H18,0,28,360.708316,"Value extrapolated to 30 meter using source data (Boore,2004)"
+T_GISC_2018_H1,0,30,317.46,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H2,0,30,275,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H3,0,30,265,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H4,0,30,360,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H5,0,30,370,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H6,0,30,320,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H7,0,30,335,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H8,0,30,340,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H9,0,30,355,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H10,0,30,530,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H11,0,30,290,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H12,0,30,270,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H13,0,30,390,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H14,0,30,295,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H15,0,30,390,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H16,0,30,436,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H17,0,30,370,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H18,0,30,380,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H19,0,30,360,Value as found in the source corrected to the nearest 1 m/s
+T_GISC_2018_H20,0,30,365,Value as found in the source corrected to the nearest 1 m/s
+T_MACH_2012_H1,0,15.4,154.3346386,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H2,0,15,143.8352253,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H3,0,15,157.4014074,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H4,0,15,127.4421925,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H5,0,15,136.7988371,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H6,0,15,138.1154343,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H7,0,15,178.0627808,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H8,0,15.4,147.9193635,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H10,0,10.2,338.741583,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H11,0,13.2,199.1070027,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H12,0,13.6,245.277602,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H13,0,13.6,259.2432175,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H14,0,13.6,259.3425902,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H15,0,13.8,131.4263482,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H16,0,13.2,277.2934455,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H17,0,12.6,223.5759737,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H18,0,13,189.7787887,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H19,0,14.6,233.2571522,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H20,0,14.8,231.7423174,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H21,0,16,231.865844,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"
+T_MACH_2012_H22,0,15.2,236.8281502,"Value calculated using CEN,2004 and extrapolated to 30 meter using Boore,2004"

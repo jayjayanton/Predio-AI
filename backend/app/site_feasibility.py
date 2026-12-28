@@ -9,7 +9,7 @@ import io
 import math
 import re
 import textwrap
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlencode
 
 import fitz
 import httpx
@@ -22,6 +22,7 @@ from shapely import make_valid
 from shapely.errors import GEOSException
 from .location_analysis import transform_coordinates, SIRES_BOUNDS
 from .spatial_geometry import valid_polygon, project_polygon, PROJECTION, transfer_limit
+from .geotechnical_context import nearby_observations, SOURCE as GEOTECH_SOURCE, CITATION as GEOTECH_CITATION
 
 BASE = "https://geoquito.quito.gob.ec/server/rest/services/"
 CADASTRE = BASE + "Hosted/predios_2026_feb/FeatureServer/5"
@@ -192,6 +193,99 @@ def bbox_for(geom, meters=350):
     return (west-delta, south-delta, east+delta, north+delta)
 
 
+def square_bounds(bounds):
+    w,s,e,n=bounds
+    span=max(e-w,n-s); x=(w+e)/2; y=(s+n)/2
+    return x-span/2,y-span/2,x+span/2,y+span/2
+
+
+def satellite_link(target):
+    p=target.representative_point()
+    return "https://www.google.com/maps/@?"+urlencode({"api":1,"map_action":"map","center":f"{p.y:.7f},{p.x:.7f}","zoom":18,"basemap":"satellite"})
+
+
+async def cadastre_context(client, parcel, ref, predio):
+    target=parcel if parcel is not None else ref
+    if target is None:
+        return unavailable("cadastre_context","Entorno catastral",CADASTRE)
+    projected=transform(PROJECTION.transform,target)
+    for radius in (250,150):
+        try:
+            bounds=square_bounds(bbox_for(target,radius+10))
+            features=await query(client,CADASTRE,{"where":"1=1","geometry":",".join(map(str,bounds)),"geometryType":"esriGeometryEnvelope","inSR":4326,"outSR":4326,"spatialRel":"esriSpatialRelIntersects","outFields":"predio","returnGeometry":"true","f":"geojson","resultRecordCount":2000})
+            neighbors={}; skipped=0
+            for f in features:
+                try:
+                    pid=str(f["properties"]["predio"])
+                    if pid==str(predio): continue
+                    g=valid_polygon(f["geometry"])
+                    if projected.distance(project_polygon(g))<=radius:
+                        neighbors.setdefault(pid,[]).append(g)
+                except (ValueError,KeyError,TypeError,GEOSException):
+                    skipped+=1
+            polygons=[unary_union(g) for g in neighbors.values()]
+            return {"key":"cadastre_context","title":"Entorno catastral","source":CADASTRE,"status":"available" if polygons else "no_features",
+                "summary":f"{len(neighbors)} predios distintos devueltos dentro de {radius} m del {'predio' if parcel is not None else 'punto IRM'}.",
+                "detail":f"Catastro municipal 2026: contornos de lotes vecinos, sin datos de titulares. Distancia mínima en UTM 17S. {skipped} geometrías o registros inválidos excluidos. Límite de consulta reducido a 150 m si la consulta de 250 m no fue completa. No certifica linderos físicos ni ausencia de otros lotes.",
+                "metrics":{"neighbor_count":len(neighbors),"radius_m":radius,"invalid_records":skipped},
+                "image":chart(bounds,parcel,ref,neighbors=polygons,title="Predio y lotes catastrales vecinos")}
+        except (httpx.HTTPError,ValueError,KeyError,TypeError,GEOSException):
+            continue
+    return unavailable("cadastre_context","Entorno catastral",CADASTRE,"No se obtuvo una consulta completa de lotes vecinos.")
+
+
+def geotech_profile(site):
+    """Draw only documented depth intervals and measured SPT N at the source location."""
+    rec=site["records"]
+    intervals=[v for v in rec["uscs"] if v["top_m"] is not None and v["base_m"] is not None and v["base_m"]>v["top_m"]]
+    tests=[v for v in rec["spt"] if v["n"] is not None]
+    if not intervals or not tests:return None
+    depth=max([v["base_m"] for v in intervals]+[v["depth_m"] for v in tests])
+    if depth<=0:return None
+    im=Image.new("RGB",(800,600),"#f5f7f5"); d=ImageDraw.Draw(im)
+    d.text((24,15),"Perfil histórico observado (NO corresponde al predio)",font=font(20),fill="#183d37")
+    d.text((24,47),f"{site['id']}  |  Distancia al predio/punto: {site['distance_m']} m",font=font(16),fill="#243b34")
+    top,bottom=108,515
+    def y(v):return top+v/depth*(bottom-top)
+    d.text((12,78),"Prof. (m)",font=font(14),fill="#243b34")
+    d.text((100,78),"USCS",font=font(14),fill="#243b34")
+    d.text((330,78),"SPT · N (golpes)",font=font(14),fill="#243b34")
+    step=1 if depth<=10 else 2 if depth<=25 else 5 if depth<=50 else 10
+    for meter in sorted(set(range(0,int(depth)+1,step)) | {depth}):
+        yy=y(meter);d.line((75,yy,760,yy),fill="#c7d2cb");d.text((64,yy),f"{meter:g}",font=font(13),fill="#243b34",anchor="rm")
+    palette={"ML":"#d7be83","SM":"#a9c3a0","SC":"#bd8e78","CL":"#b5a1c7","MH":"#d1c5a6","CH":"#b6a2a2"}
+    for v in intervals:
+        a,b=y(v["top_m"]),y(v["base_m"])
+        d.rectangle((85,a,265,b),fill=palette.get(v["class"],"#a7b8c6"),outline="#536c61")
+        if b-a>=17:d.text((175,(a+b)/2),v["class"],anchor="mm",font=font(14),fill="#183d37")
+    maxn=max(10,math.ceil(max(v["n"] for v in tests)/10)*10)
+    for n in range(0,maxn+1,max(10,math.ceil(maxn/6/10)*10)):
+        x=330+410*n/maxn;d.line((x,top,x,bottom),fill="#d5ded8");d.text((x,top-4),str(n),font=font(12),fill="#243b34",anchor="ms")
+    for v in tests:
+        xx=330+410*v["n"]/maxn; yy=y(v["depth_m"])
+        d.ellipse((xx-5,yy-5,xx+5,yy+5),fill="#b06d35",outline="white")
+        d.text((xx-9,yy-3),str(v["n"]).rstrip("0").rstrip(".") if "." in str(v["n"]) else str(v["n"]),font=font(12),fill="#243b34",anchor="rs")
+    d.text((24,548),"USCS: intervalos registrados. Puntos: valores N reportados, sin interpolación.",font=font(14),fill="#243b34")
+    d.text((24,570),"QUITO/GEO-299 v1.1 · Coordenadas pueden ser estimadas.",font=font(13),fill="#536c61")
+    return png(im)
+
+
+def geotech_context(parcel,ref):
+    metrics=nearby_observations(parcel,ref)
+    if metrics is None:return unavailable("subsurface","Evidencia geotécnica del subsuelo",GEOTECH_SOURCE)
+    target=parcel if parcel is not None else ref
+    detail=GEOTECH_CITATION+" Estudios históricos, no investigación del terreno analizado. Distancias mínimas al predio o punto IRM; cero indica ubicación cartográfica dentro del predio, no verificación de campo. Coordenadas y Vs30 pueden ser estimadas; profundidad 0 m indica muestra superficial. No se interpola resistencia, agua subterránea ni profundidad a roca."
+    if not metrics["location_count"]:
+        return {"key":"subsurface","title":"Evidencia geotécnica del subsuelo","source":GEOTECH_SOURCE,"status":"no_features","summary":"Sin observaciones publicadas devueltas dentro de 2 km; no implica ausencia de estudios.","detail":detail,"metrics":metrics}
+    pts=[(Point(p["longitude"],p["latitude"]),"#387a91",None) for p in metrics["points"]]
+    pts.extend((Point(p["longitude"],p["latitude"]),"#c67b31",p["map_label"]) for p in metrics["sites"])
+    summary=f"{metrics['location_count']} ubicaciones históricas dentro de 2 km; más cercana a {metrics['nearest_m']} m."
+    if metrics["nearest_spt_m"] is not None:summary+=f" SPT más cercano: {metrics['nearest_spt_m']} m."
+    profile=next((s for s in metrics["sites"] if s["records"]["spt"] and s["records"]["uscs"]),None)
+    return {"key":"subsurface","title":"Evidencia geotécnica del subsuelo","source":GEOTECH_SOURCE,"status":"available","summary":summary,"detail":detail,"metrics":metrics,"profile_image":geotech_profile(profile) if profile else None,
+            "image":chart(bbox_for(target,2100),parcel,ref,points=pts,legend=[("Ubicaciones publicadas","#387a91"),("Estudios seleccionados","#c67b31")],title="Estudios geotécnicos históricos · 2 km")}
+
+
 def png(img):
     b = io.BytesIO()
     img.save(b, format="PNG", optimize=True)
@@ -205,7 +299,7 @@ def font(size):
         return ImageFont.load_default(size=size)
 
 
-def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title="", clip_to_parcel=False):
+def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title="", clip_to_parcel=False,neighbors=(),points=(),parcel_color="#143b4b"):
     """Original north-up data map. Only supplied source geometry/pixels are drawn."""
     width, height = 800, 600
     w,s,e,n = bounds
@@ -231,7 +325,7 @@ def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title="", cl
             resample=Image.Resampling.NEAREST,fillcolor=(220,223,221))
         im.paste(viewport,(x0,y0)); d=ImageDraw.Draw(im)
     clip=box(w,s,e,n)
-    def draw_geom(g,color,outline=False):
+    def draw_geom(g,color,outline=False,line_width=3):
         g=g.intersection(clip)
         if g.is_empty: return
         if g.geom_type == "Polygon":
@@ -244,10 +338,11 @@ def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title="", cl
                 d.line(coords,fill="#fff",width=6);d.line(coords,fill=color,width=3)
                 for ring in g.interiors: d.line([xy(*p[:2]) for p in ring.coords],fill=color,width=3)
         elif g.geom_type in ("LineString","LinearRing"):
-            d.line([xy(*p[:2]) for p in g.coords],fill=color,width=3)
+            d.line([xy(*p[:2]) for p in g.coords],fill=color,width=line_width)
         elif hasattr(g,"geoms"):
-            for part in g.geoms: draw_geom(part,color,outline)
+            for part in g.geoms: draw_geom(part,color,outline,line_width)
     for g,c in overlays: draw_geom(g,c)
+    for g in neighbors: draw_geom(g.boundary,"#859790",line_width=1)
     if clip_to_parcel and parcel is not None:
         mask=Image.new("L",im.size); md=ImageDraw.Draw(mask)
         parts=[parcel] if parcel.geom_type=="Polygon" else list(parcel.geoms)
@@ -259,7 +354,13 @@ def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title="", cl
         frame=Image.new("L",im.size);ImageDraw.Draw(frame).rectangle((x0,y0,x0+side,y0+side),fill=255)
         from PIL import ImageChops
         im.paste(blank,(0,0),ImageChops.subtract(frame,mask));d=ImageDraw.Draw(im)
-    if parcel is not None: draw_geom(parcel,"#143b4b",True)
+    if parcel is not None: draw_geom(parcel,parcel_color,True)
+    for pt,color,label in points:
+        px,py=xy(pt.x,pt.y)
+        if x0+8<=px<=x0+side-8 and y0+8<=py<=y0+side-8:
+            r=8 if label else 3
+            d.ellipse((px-r,py-r,px+r,py+r),fill=color,outline="white")
+            if label: d.text((px,py),label,font=font(12),fill="white",anchor="mm")
     if ref is not None:
         px,py=xy(ref.x,ref.y)
         if x0<=px<=x0+side and y0<=py<=y0+side: d.ellipse((px-5,py-5,px+5,py+5),fill="#173c4b",outline="white",width=2)
@@ -272,7 +373,7 @@ def chart(bounds, parcel, ref, overlays=(), raster=None, legend=(), title="", cl
     d.line((x0,y0+side+20,x0+bl,y0+side+20),width=4,fill="#183d37")
     d.text((x0,y0+side+25),f"{bar} m · WGS84",font=font(13),fill="#183d37")
     d.text((540,49),"LEYENDA",font=font(14),fill="#183d37")
-    entries=list(legend)+([("Límite catastral","#143b4b")] if parcel is not None else [])+([("Punto del IRM","#173c4b")] if ref is not None else [])
+    entries=list(legend)+([("Lotes vecinos","#859790")] if neighbors else [])+([("Predio analizado",parcel_color)] if parcel is not None else [])+([("Punto del IRM","#173c4b")] if ref is not None else [])
     yy=80
     for lbl,c in entries[:12]:
         d.rectangle((540,yy,555,yy+15),fill=c)
@@ -410,7 +511,8 @@ def satellite_imagery(bounds, parcel, ref):
     from rasterio.transform import from_bounds as grid
     target=parcel if parcel is not None else ref.buffer(.0002)
     now=datetime.now(timezone.utc)
-    query_bbox=bbox_for(target,20)
+    bounds=square_bounds(bounds)
+    query_bbox=bounds
     # 180 days, bounded number of scenes. Prefer a recent usable observation.
     time_range=f"{(now-timedelta(days=180)).date()}T00:00:00Z/{now.date()}T23:59:59Z"
     with httpx.Client(timeout=10,follow_redirects=False) as client:
@@ -423,7 +525,7 @@ def satellite_imagery(bounds, parcel, ref):
                 if len(content)>3_000_000: raise ValueError("Catálogo satelital demasiado extenso")
         import json
         items=json.loads(content).get("features",[])
-        items=[f for f in items if f.get("collection")=="sentinel-2-l2a" and f.get("geometry") and shape(f["geometry"]).covers(target)]
+        items=[f for f in items if f.get("collection")=="sentinel-2-l2a" and f.get("geometry") and shape(f["geometry"]).covers(box(*bounds))]
         latest=sorted(items,key=lambda f:f["properties"].get("datetime",""),reverse=True)
         cloudy=sorted(items,key=lambda f:f["properties"].get("eo:cloud_cover",100))
         choices=list({f["id"]:f for f in latest[:2]+cloudy[:5]}.values())
@@ -436,20 +538,20 @@ def satellite_imagery(bounds, parcel, ref):
             try:
                 scl=satellite_window(client,sentinel_asset(item,"scl"),bounds,size,[1])[0]
                 valid=np.isin(scl,[4,5,6])
-                if np.mean(valid[mask])<.8: continue
+                if np.mean(valid[mask])<.8 or np.mean(valid)<.65: continue
                 rgb=satellite_window(client,sentinel_asset(item,"visual"),bounds,size,[1,2,3]).transpose(1,2,0)
                 valid &= np.any(rgb!=0,axis=2)
                 coverage=float(np.mean(valid[mask]))
-                if coverage<.8: continue
+                if coverage<.8 or np.mean(valid)<.65: continue
                 rgb[~valid]=(181,184,185)
                 date=item["properties"]["datetime"][:10]
                 legend=[("RGB · Sentinel-2","#42664a"),("Nube/sombra/sin dato","#b5b8b9")]
-                im=chart(bounds,parcel,ref,raster=(rgb,bounds),legend=legend,title="Imagen satelital RGB · "+date)
+                im=chart(bounds,parcel,ref,raster=(rgb,bounds),legend=legend,title="Entorno satelital RGB · "+date,parcel_color="#ffce32")
                 clipped=chart(bbox_for(parcel,30),parcel,None,raster=(rgb,bounds),legend=legend,title="Imagen RGB · recorte catastral",clip_to_parcel=True) if parcel is not None else None
                 return {"key":"imagery","title":"Imagen satelital en color real","status":"available",
-                        "summary":f"Captura {date} · {coverage*100:.0f}% de píxeles de muestra útiles en {'el predio' if parcel is not None else 'el entorno del punto'}.",
-                        "source":SENTINEL_INFO,"detail":"Datos modificados de Copernicus Sentinel-2 L2A (10 m RGB; clasificación de escena 20 m). Consulta bajo demanda, no imagen en directo. Gris: nube, sombra, clasificación no aceptada o sin dato. No es ortofoto ni permite identificar linderos físicos.",
-                        "metrics":{"acquisition_date":date,"scene_id":item["id"],"valid_sample_percent":round(coverage*100,1),"resolution_m":10},
+                        "summary":f"Captura {date} · {coverage*100:.0f}% de píxeles útiles en {'el predio' if parcel is not None else 'el entorno del punto'}; {np.mean(valid)*100:.0f}% en la vista regional.",
+                        "source":SENTINEL_INFO,"detail":"Datos modificados de Copernicus Sentinel-2 L2A (10 m RGB; clasificación de escena 20 m). Consulta bajo demanda, no imagen en directo. Gris: nube, sombra, clasificación no aceptada o sin dato. Vista contextual con margen aproximado de 500 m; no es ortofoto ni permite identificar linderos físicos.",
+                        "metrics":{"acquisition_date":date,"scene_id":item["id"],"valid_sample_percent":round(coverage*100,1),"resolution_m":10,"context_margin_m":500,"context_valid_percent":round(float(np.mean(valid))*100,1)},
                         "image":im,"parcel_image":clipped}
             except (httpx.HTTPError,OSError,ValueError,KeyError,TypeError,RuntimeError):
                 continue
@@ -559,7 +661,10 @@ def recommendations(irm, layers, project, parcel):
     geology=indexed.get("geology",{}).get("metrics",{}).get("hits",[])
     if geology:
         rec.append({"level":"review","title":"Formación geológica cartografiada","text":"Unidad reportada: "+", ".join(dict.fromkeys(h["class"] for h in geology))+". Los atributos litológicos orientan la campaña geotécnica; no determinan profundidad ni tipo de cimentación."})
-    rec.append({"level":"required","title":"Suelo, geología y agua","text":"Investigar estratigrafía, resistencia y nivel freático mediante geotecnia de campo. Revisar quebradas, escorrentía y drenaje; no se ha medido humedad del suelo ni capacidad portante."})
+    subsurface=indexed.get("subsurface",{}).get("metrics",{})
+    if subsurface.get("location_count"):
+        rec.append({"level":"review","title":"Evidencia histórica del subsuelo","text":f"Se encontraron {subsurface['location_count']} ubicaciones geotécnicas dentro de 2 km. Usar los perfiles y ensayos cercanos para planificar la investigación del terreno, nunca para asignar parámetros al predio."})
+    rec.append({"level":"required","title":"Cimentación, excavaciones y agua subterránea","text":"Antes de decidir cimentaciones, sótanos, muros o excavaciones, solicitar estudio geotécnico específico: sondeos, ensayos de resistencia, estratigrafía, profundidad a roca, aguas subterráneas, estabilidad y asentamientos. No se ha medido humedad actual ni capacidad portante del predio."})
     rec.append({"level":"review","title":"Accesos, servicios y costos","text":"Confirmar accesos vehiculares reales y derechos de vía, capacidad de agua, alcantarillado, energía y costos de urbanización antes de comprometer inversión."})
     return rec
 
@@ -582,11 +687,14 @@ async def analyze(irm,project):
                     return unavailable("slope","Topografía y pendiente",DEM_INFO,"No se pudo leer el DEM de superficie para esta ubicación.")
             async def imagery():
                 try:
-                    return await asyncio.to_thread(satellite_imagery,bounds,parcel,ref)
+                    return await asyncio.to_thread(satellite_imagery,bbox_for(target,500),parcel,ref)
                 except Exception:
                     return unavailable("imagery","Imagen satelital en color real",SENTINEL_INFO,"No se obtuvo una escena utilizable en la búsqueda reciente. No se sustituye por una imagen simulada.")
-            layers=await asyncio.gather(imagery(),slope(),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
+            layers=await asyncio.gather(imagery(),slope(),cadastre_context(client,parcel,ref,irm["predio"]),*(layer_result(client,l,bounds,parcel,ref,sem) for l in LAYERS))
     layers=list(layers)
+    if target is None:layers.append(unavailable("cadastre_context","Entorno catastral",CADASTRE))
+    try:layers.append(await asyncio.to_thread(geotech_context,parcel,ref))
+    except (OSError,ValueError,KeyError,TypeError,GEOSException):layers.append(unavailable("subsurface","Evidencia geotécnica del subsuelo",GEOTECH_SOURCE))
     layers.append(unavailable("moisture","Humedad del suelo y nivel freático","https://nsidc.org/data/spl3smp_e/versions/6","No medidos. No se usa un producto satelital regional como dato predial."))
     caps={}
     if irm.get("area") and isinstance(irm.get("cos_pb"),(int,float)) and 0<=irm["cos_pb"]<=100:
@@ -594,12 +702,13 @@ async def analyze(irm,project):
     if irm.get("area") and isinstance(irm.get("cos_total"),(int,float)) and 0<=irm["cos_total"]<=2000:
         caps["total_m2"]=round(irm["area"]*irm["cos_total"]/100,2)
     result={"irm":irm,"project":PROJECT_TYPES[project],"generated_at":datetime.now(timezone.utc).isoformat(),
+            "satellite_url":satellite_link(target) if target is not None else None,
             "reference":{"longitude":ref.x,"latitude":ref.y} if ref is not None else None,
             "parcel":{"geometry":parcel.__geo_interface__ if parcel is not None else None,
                       "area_m2":round(project_polygon(parcel).area,1) if parcel is not None else None,"source":CADASTRE,"note":note},
             "capacity":caps,"layers":layers,"recommendations":recommendations(irm,layers,project,parcel is not None),
             "conclusion":"Estudio preliminar condicionado. No es una certificación de factibilidad urbana, geotécnica, económica ni un permiso de construcción.",
-            "map":chart(bbox_for(target),parcel,ref,title="Ubicación y límite catastral") if target is not None else None}
+            "map":next((l.get("image") for l in layers if l["key"]=="cadastre_context"),None) or (chart(bbox_for(target),parcel,ref,title="Ubicación y límite catastral") if target is not None else None)}
     result["pdf"]=base64.b64encode(await asyncio.to_thread(report_pdf,result)).decode("ascii")
     return result
 
@@ -650,14 +759,17 @@ def report_pdf(result):
         else: cover.insert_textbox(ir,"No disponible en esta consulta",fontsize=12,align=1,color=(.35,.42,.39))
         cover.insert_textbox(fitz.Rect(rect.x0+9,rect.y1-31,rect.x1-9,rect.y1-3),description,fontsize=8,color=(.25,.36,.31))
     sat=indexed.get("imagery",{})
-    panel(fitz.Rect(36,167,559,492),"Imagen real del sitio · Sentinel-2",sat.get("parcel_image") or sat.get("image"),
-          ("Captura "+sat.get("metrics",{}).get("acquisition_date","no disponible")+" | RGB 10 m | Copernicus Sentinel-2; consulta bajo demanda, no en vivo.") if sat.get("image") else "Sin imagen válida; no se sustituye por fotografía genérica.")
-    slope=indexed.get("slope",{});geo=indexed.get("geology",{})
+    panel(fitz.Rect(36,167,559,492),"Entorno del predio · Sentinel-2",sat.get("image"),
+          ("Captura "+sat.get("metrics",{}).get("acquisition_date","no disponible")+" | RGB 10 m | vista con margen de ~500 m; no es imagen en vivo.") if sat.get("image") else "Sin imagen válida; no se sustituye por fotografía genérica.")
+    slope=indexed.get("slope",{});geo=indexed.get("subsurface",{})
     panel(fitz.Rect(36,503,292,727),"Pendiente · recorte catastral",slope.get("parcel_image"),
           "Copernicus GLO-30 DSM (~30 m); no es levantamiento de terreno.")
-    panel(fitz.Rect(303,503,559,727),"Geología · recorte catastral",geo.get("parcel_image"),
-          "IIGE, unidad superficial cartografiada; no es un perfil de subsuelo.")
-    cover.insert_textbox(fitz.Rect(36,744,559,795),result["conclusion"],fontsize=11,fontname="hebo",color=(.10,.20,.18))
+    panel(fitz.Rect(303,503,559,727),"Subsuelo · estudios cercanos",geo.get("image"),
+          "QUITO/GEO-299: observaciones históricas a 2 km; no ensayos del predio.")
+    if result.get("satellite_url"):
+        cover.insert_text((36,738),"Ver imagen de mayor detalle en Google Maps (externo, si disponible)",fontsize=9,color=(.10,.36,.60))
+        cover.insert_link({"kind":fitz.LINK_URI,"from":fitz.Rect(36,728,404,741),"uri":result["satellite_url"]})
+    cover.insert_textbox(fitz.Rect(36,754,559,800),result["conclusion"],fontsize=11,fontname="hebo",color=(.10,.20,.18))
     cover.insert_text((36,816),"PredioAI  |  Evaluación preliminar  |  1",fontsize=9,color=(.35,.42,.39))
     new("Informe de prefactibilidad territorial")
     text(f"Predio {irm['predio']}  |  {irm.get('sector') or 'Sector no identificado'}  |  {irm.get('parish') or 'Parroquia no identificada'}",14,True)
@@ -674,8 +786,9 @@ def report_pdf(result):
         if k in result["capacity"]: text(f"{label}: {result['capacity'][k]:,.2f} m² (antes de afectaciones; no es área autorizada).",10)
     new("Recomendaciones y condiciones")
     for r in result["recommendations"]:
-        section(r["title"]);text(r["text"])
-    if result.get("map"):
+        if y>725:new("Recomendaciones y condiciones")
+        text(r["title"],12,True);text(r["text"],10)
+    if result.get("map") and not indexed.get("cadastre_context",{}).get("image"):
         new("Localización del predio")
         image(result["map"]);text(result["parcel"]["source"],10)
     nonmap_started=False
@@ -693,7 +806,31 @@ def report_pdf(result):
             text("Distribución de celdas: "+"; ".join(f"{c['label']}: {c['percent']}%" for c in l["metrics"]["classes"]),10)
         if l.get("image"):image(l["image"])
         text("Fuente: "+l["source"],10)
-        if l.get("parcel_image"):
+        if l["key"]=="subsurface" and l.get("metrics",{}).get("sites"):
+            if l.get("profile_image"):
+                new("Perfil geotécnico histórico cercano")
+                text("Columnas USCS y ensayos SPT del sitio de origen. No representan un perfil del predio ni un modelo interpolado.",11,True)
+                image(l["profile_image"]);text("Fuente: "+GEOTECH_SOURCE,10)
+            new("Subsuelo: observaciones seleccionadas")
+            text("Datos originales de sitios históricos cercanos; no constituyen un perfil del predio. Las profundidades se refieren al terreno del sitio de origen. N y N60 son golpes SPT; Vs30 en m/s. USCS: ML = limo de baja plasticidad; CL = arcilla de baja plasticidad; SM = arena limosa; SC = arena arcillosa.",10)
+            for site in l["metrics"]["sites"]:
+                section(f"{site['map_label']} | {site['id']} — {site['distance_m']} m")
+                depth=site["final_depth_m"]
+                text(f"Profundidad final registrada: {depth if depth is not None else 'no informada'} m. Referencia original: {site['source_ref'] or 'no informada'}. Código de calidad de datos: {site['quality_code'] or 'no informado'}.",10)
+                if site["location_note"]:text("Nota de localización: "+site["location_note"],10)
+                records=site["records"]
+                def fmt(v):return "s/d" if v is None else str(v)
+                for key,label,formatter,limit in (
+                    ("geology","Descripción litológica",lambda v:f"{fmt(v['top_m'])}–{fmt(v['base_m'])} m: {v['description']}",8),
+                    ("uscs","Clasificación USCS",lambda v:f"{fmt(v['top_m'])}–{fmt(v['base_m'])} m: {v['class']}",12),
+                    ("spt","SPT",lambda v:f"{v['depth_m']} m: N={fmt(v['n'])}, N60={fmt(v['n60'])}",15),
+                    ("vs30","Vs30",lambda v:f"{v['value_m_s']} m/s ({v['note'] or 'método no indicado'})",5),
+                    ("moisture","Humedad histórica de muestra",lambda v:f"{fmt(v['depth_m'])} m: {v['moisture_pct']}%",8),
+                    ("velocity","Velocidad de onda S",lambda v:f"{fmt(v['top_m'])}–{fmt(v['base_m'])} m: {v['value_m_s']} m/s",10)):
+                    values=records[key]
+                    if values:text(label+": "+"; ".join(formatter(v) for v in values[:limit])+(f" (mostrados {limit} de {len(values)} registros)" if len(values)>limit else "")+".",10)
+            text("Fuente y referencias originales: "+GEOTECH_SOURCE,10)
+        if l.get("parcel_image") and l["key"]!="imagery":
             new("Recorte catastral: "+l["title"][:43])
             image(l["parcel_image"])
             text("Recorte visual a la geometría catastral municipal; el exterior se excluye. No aumenta la resolución de la fuente.",10)
@@ -734,7 +871,7 @@ def combined_report(entries, project):
         layers={l["key"]:l for l in r["layers"]}
         line(f"Predio {r['irm']['predio']} | {r['irm'].get('parish') or 'Parroquia no detectada'}",True)
         line(f"Área catastral: {r['parcel'].get('area_m2') if r['parcel'].get('area_m2') is not None else 'No disponible'} m²")
-        for key in ("slope","geology","landslide","road_local","imagery"):
+        for key in ("cadastre_context","slope","geology","subsurface","landslide","road_local","imagery"):
             l=layers.get(key)
             if l: line(l["title"]+": "+l["summary"])
         if r["recommendations"]: line("Paso prioritario de revisión: "+r["recommendations"][0]["title"])

@@ -1,0 +1,300 @@
+LOCA_ID,LOCA_NATE,LOCA_NATN,LOCA_GL,LOCA_DEM,LOCA_FDEP,LOCA_REM,LOCA_LOGQ,LOCA_QUAL,LOCA_REF,LOCA_COM
+T_ARMO_2016_H1,780241,9983954,2834,2806,9,La Luz - Barrio La Kennedy,1,5,R1,
+T_ARMO_2016_H2,780493,9984235,2850,2817,9,La Kennedy,1,5,R1,
+T_ARMO_2016_H3,779162,9985945,2826,2808,10,El Rosario (Cabecera Norte Del Parque Bicentenario),1,5,R1,
+T_ARMO_2016_H4,777239,9977352,2884,2860,9,Miraflores (Piscina De La Concentración Deportiva De Pichincha),1,5,R1,
+T_ARMO_2016_H5,779962,9976470,2822,2795,9,La Vicentina (Parque Central),1,5,R1,
+T_ARMO_2016_H6,779543,9976232,2818,2799,11,La Vicentina (Velódromo De La Concentración Deportiva De Pichincha),1,5,R1,
+T_ARMO_2016_H7,775319,9973020,2837,2809,8.5,"Parque De Los Enamorados, Villaflora (Clínica Ecuasanitas)",1,5,R1,
+T_ARMO_2016_H8,776480,9973007,2874,2846,10,"Parque De La Avenida 1 De Mayo (Cerca Al Mercado Santa María, Sector Chimbacalle)",1,5,R1,
+T_ARMO_2016_H9,776561,9972787,2835,2839,9,Chimbacalle (Estadio De Chimbacalle),1,5,R1,
+T_CARO_2018_S1,780446,9984238,,2817,0, ,1,5,R2,
+T_CAIZ_2015_S1,773128,9955367,,2793,0,Aloag-Tambillo,1,5,R3,
+T_CAIZ_2015_S2,795145,9968339,,2662,0,Vía Pifo,1,5,R3,
+T_CAIZ_2015_S3,782606,9980516,,2965,0,Parque Metropolitano,1,5,R3,
+T_CAIZ_2015_S4,771994,9989280,,3241,0,Vía Nono,1,5,R3,
+T_JACO_2019_H1,778159,9970801,,2879,7,De Santa Teresita Del Valle,2,8,R4,Easting and Northing are estimated based on the description in the source
+T_JACO_2019_H2,778159,9970801,,2879,7,De Santa Teresita Del Valle,2,8,R4,Easting and Northing are estimated based on the description in the source
+T_JACO_2019_H3,778159,9970801,,2879,7,De Santa Teresita Del Valle,2,8,R4,Easting and Northing are estimated based on the description in the source
+T_AGUI_2017_H1,771715,9965847,2967.4,2958,19.4,Quitumbe,1,5,R5,
+T_AGUI_2017_H2,771731,9965886,2962.2,2954,18.2,Quitumbe,1,5,R5,
+T_AGUI_2017_H3,771824,9965966,2946.4,2949,11.4,Quitumbe,1,5,R5,
+T_AGUI_2017_H4,771757,9965910,2952.8,2953,8.8,Quitumbe,1,5,R5,
+T_AGUI_2017_H5,771776,9965929,2947.6,2952,9.6,Quitumbe,1,5,R5,
+T_AGUI_2017_H6,771869,9966000,2944.3,2947,8.3,Quitumbe,1,5,R5,
+T_AGUI_2017_H7,772408,9966752,2914.7,2919,9.7,Quitumbe,1,5,R5,
+T_AGUI_2017_H8,772439,9966904,2913,2914,9,Quitumbe,1,5,R5,
+T_AGUI_2017_H9,772244,9966634,2919.5,2931,7.5,Quitumbe,1,5,R5,
+T_AGUI_2017_H10,772556,9967034,2904.8,2907,4.8,Quitumbe,1,5,R5,
+T_FLAN_2018_S1,776907,9985382,3045,3050,2,Laderas Del Cisne,1,5,R6,
+T_FLAN_2018_S2,777026,9985485,3066,3069,2.5,Laderas Del Cisne,1,5,R6,
+T_FLAN_2018_S3,777372,9985710,3045,3042,3,Laderas Del Cisne,1,5,R6,
+T_ILLE_2019_S1,784604.07,9995157.18,,2458,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S2,784702.15,9995096.54,,2468,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S3,784709,9995277,,2456,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S4,784873.25,9995466,,2466,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S5,784916.01,9999039.3,,2377,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S6,784949.86,9999172.65,,2373,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S7,785104,9999238,,2382,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S8,785392.86,9999300.16,,2344,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S9,785213,9997463,,2420,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S10,785218,9997535,,2434,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S11,785226.91,9997600.82,,2428,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S12,785294.17,9997662.07,,2419,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S13,776764.45,9999308.22,,2819,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S14,776584.75,9999266.1,,2818,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S15,776463.83,9999367.15,,2817,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S16,776410.77,9999458.42,,2820,0,Pomasqui,1,5,R7,
+T_ILLE_2019_S17,761944.29,9997460,,1961,0,Pomasqui,1,5,R7,Easting and Northing converted into WGS84 UTM 17S
+T_ILLE_2019_S18,761871.48,9997339,,2003,0,Pomasqui,1,5,R7,Easting and Northing converted into WGS84 UTM 17S
+T_ILLE_2019_S19,761725.68,9997259,,2056,0,Pomasqui,1,5,R7,Easting and Northing converted into WGS84 UTM 17S
+T_ILLE_2019_S20,761641.89,9997250,,2077,0,Pomasqui,1,5,R7,Easting and Northing converted into WGS84 UTM 17S
+T_MAGA_2012_S1,777994,9972267,3039,3074,0,La Forestal,1,5,R8,Inacurate elevation from source (Used Phone GPS)
+T_MAGA_2012_S2,777562,9971237,3158,3073,0,La Forestal,1,5,R8,Inacurate elevation from source (Used Phone GPS)
+T_MAGA_2012_S3,777525,9971938,3037,3012,0,La Forestal,1,5,R8,Inacurate elevation from source (Used Phone GPS)
+T_MAGA_2012_S4,777341,9972044,2971,2972,0,La Forestal,1,5,R8,Inacurate elevation from source (Used Phone GPS)
+T_MAGA_2012_S5,783056,9984961,2862,2867,0,Amagasí Del Inca,1,5,R8,Inacurate elevation from source (Used Phone GPS)
+T_MAGA_2012_S6,782745,9984730,2804,2898,0,Amagasí Del Inca,1,5,R8,Inacurate elevation from source (Used Phone GPS)
+T_MAGA_2012_S7,783169,9986129,2889,2731,0,Amagasí Del Inca,1,5,R8,Inacurate elevation from source (Used Phone GPS)
+T_MAGA_2012_S8,783300,9986055,2885,2723,0,Amagasí Del Inca,1,5,R8,Inacurate elevation from source (Used Phone GPS)
+T_ARMA_2015_H1,784423,9977905,,2485,20,La Lira,1,1,R9,
+T_ARMA_2015_H2,791311,9988307,,2000,2,Ruta Collas,1,1,R9,
+T_ARMA_2015_H3,791398,9988372,,2021,12,Guayllabamba,1,1,R9,
+T_ARMA_2015_H4,791713,9992054,,2122,37,Batan Alto,1,1,R9,
+T_ARMA_2015_H5,791861,9992183,,2059,10,Av 12 De Octubre,1,1,R9,
+T_ARMA_2015_H6,780407,9978800,,2773,6,Guayllabamba,1,1,R9,
+T_ARMA_2015_H7,780431,9978776,,2778,13,Batan Alto,1,1,R9,
+T_ARMA_2015_H8,791861,9992183,,2059,2,La Lira,1,1,R9,
+T_ARMA_2015_H9,780422,9978793,,2775,2.5,Ruta Collas,1,1,R9,
+T_ARMA_2015_H10,780128.91,9977414.29,,2817,12,Guayllabamba,1,1,R9,
+T_CHIC_2018_S1,774814.9,9966719.6,3028,3021,14.5,Pueblo Unido,1,1,R10,
+T_CHIC_2018_S2,774754.9,9966693.2,3013,3000,16,Pueblo Unido,1,1,R10,
+T_CHIC_2018_S3,775327.3,9967697.2,3062,3069,10.5,Lucha De Los Pobres,1,1,R10,
+T_CHIC_2018_S4,775469.6,9968031.4,3083,3109,8,Lucha De Los Pobres,1,1,R10,
+T_CHIC_2018_S5,775830.9,9967923.9,3112,3136,13,Lucha De Los Pobres,1,1,R10,
+T_CHIC_2018_S6,776111.6,9968289.4,3148,3146,16.5,La Argelia Alta,1,1,R10,
+T_CHIC_2018_S7,776146.8,9968345.6,3138,3143,17,La Argelia,1,1,R10,
+T_CHIC_2018_S8,777197,9969784,3166,3165,20.5,La Argelia,1,1,R10,
+T_CHIC_2018_S9,777985.5,9971488.2,3145,3080,27,La Forestal,1,1,R10,
+T_CHIC_2018_S10,777831.2,9972036.6,3063,3069,11,La Forestal,1,1,R10,
+T_CHIC_2018_S11,778424,9973116,3064,3037,26,Loma De Puengasi,1,1,R10,
+T_CHIC_2018_S12,778062,9973540,2965,2936,8.5,Patrimonio Familiar,1,1,R10,
+T_CHIC_2018_S13,779335,9973883,2953,2948,22.5,Patrimonio Familiar,1,1,R10,
+T_CHIC_2018_S14,779045,9974287,2936,2936,18.5,Patrimonio Familiar,1,1,R10,
+T_CHIC_2018_S15,779352,9974348,2924,2923,21,San Pedro De Monjas,1,1,R10,
+T_PEME_2014_S1,779484,9974277,,2917,3.9, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S2,779484,9974277,,2917,1.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S3,779137,9974102,,2952,2.3, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S4,779137,9974102,,2952,1.9, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S5,779137,9974102,,2952,2, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S6,779137,9974102,,2952,2.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S7,779137,9974102,,2952,1.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S8,779137,9974102,,2952,0.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S9,778558,9973161,,3008,4.6, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S10,778558,9973161,,3008,2.4, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S11,778558,9973161,,3008,1.3, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S12,778558,9973161,,3008,3, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S13,778558,9973161,,3008,1.4, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S14,778558,9973161,,3008,0.3, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S15,778558,9973161,,3008,14.9, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S16,778159,9972873,,3034,3.7, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S17,778159,9972873,,3034,3.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S18,778159,9972873,,3034,2.2, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S19,777834,9971164,,3097,0.3, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S20,777655,9970875,,3111,0, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S21,777488,9970706,,3119,0, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S22,776940,9969499,,3150,32.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S23,776940,9969499,,3150,14.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S24,776940,9969499,,3150,2.3, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S25,776203,9968494,,3150,11.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S26,776203,9968494,,3150,2, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S27,776203,9968494,,3150,11.85, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S28,776203,9968494,,3150,10.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S29,774730,9966607,,2990,22.35, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S30,774730,9966607,,2990,20, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S31,774730,9966607,,2990,6.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S32,774730,9966607,,2990,0.6, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S33,774730,9966607,,2990,2.5, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S34,774730,9966607,,2990,2, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S35,774730,9966607,,2990,2, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S36,774730,9966607,,2990,1, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S37,783056,9984961,2862,2867,0, ,1,5,R11,
+T_PEME_2014_S38,782745,9984730,2804,2898,0, ,1,5,R11,
+T_PEME_2014_S39,783169,9986129,2889,2731,0, ,1,5,R11,
+T_PEME_2014_S40,783300,9986055,2885,2723,0, ,1,5,R11,
+T_PEME_2014_S41,778107,9972633,,3046,1, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S42,777878,9972249,,3067,1, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S43,777810,9971966,,3070,1, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_PEME_2014_S44,777828,9971812,,3070,1, ,1,5,R11,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H1,779853,9980872,,2784,3,Jorge Drom Y José Villalengua,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H2,779853,9980872,,2784,4,Jorge Drom Y José Villalengua,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H3,780088,9978429,,2776,3.5,Calle Alpallana Y Av. Diego De Almagro,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H4,787049,9978157,,2348,0,Pillagua - Cumbayá,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H5,779995,9978290,,2777,2.5,Calle Mariano Aguilera Y Av. Diego De Almagro,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H6,779334,9967636,,2597,0,Conocoto,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H7,780271,9980900,,2781,3,Calle El Tiempo Y El Telégrafo,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H8,785988,9976049,,2351,1,"Barrio Rojas, Sector La Primavera Cumbayá",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H9,785988,9976049,,2350,2,"Barrio Rojas, Sector La Primavera Cumbayá",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H10,777941,9980921,,2958,4,Hernán Vásquez Y Jorge González En La Urbanización Iñaquito Alto II En El Lote #75,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H11,777941,9980921,,2958,4,Hernán Vásquez Y Jorge González En La Urbanización Iñaquito Alto II En El Lote #75,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H12,785988,9976049,,2351,2.5,"Barrio Rojas, Sector La Primavera Cumbayá",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H13,778532,9982058,,2894,3,Av. Mariscal Sucre Sector El Bosque,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H14,778532,9982058,,2894,3,Av. Mariscal Sucre Sector El Bosque,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H15,782700,9987126,,2722,0,"Calle Camilo Cienfuegos, Barrio La Bota - Quito",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H16,777041,9986312,,2971,0,"Calle Flavio Alfaro Y 26 De Agosto, El Triunfo",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H17,780391,9976612,,2807,0,"Pasaje N 24 H Y Gerona, La Floresta -Quito",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H18,777179,9976831,,2909,0,Calle Tegucigalpa Y Nicaragua -Quito,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H19,777179,9976831,,2909,0,"Calle Legarda Y Transversal 8, Santa Anita",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H20,784088,9977915,,2509,3,Calle San Francisco De La Pita Y Cuarta Transversal,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H21,780759,9979369,,2795,3,Calle Fernando Ayarza E 13-68 Y Quiteño Libre,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H22,778525,9979323,,2853,3,Calle Gaspar De Carvajal N30-53,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H23,778525,9979323,,2853,3.5,Calle Gaspar De Carvajal N30-53,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H24,778631,9981720,,2909,2.5,Calle Alonso De Torres Y Mariscal Sucre,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H25,778634,9981717,,2908,4,Pasaje Carlos Tamayo Y Av. 6 De Diciembre,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H26,780462,9979532,,2778,5.5,Calle Moscú - Quito - Prov. Pichincha,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H27,780462,9979532,,2778,4,Calle Moscú - Quito - Prov. Pichincha,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H28,779321,9982406,,2816,0,"Calle Cóndor, Sector El Bosque - Quito",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H29,781366,9980220,,2860,3,Calle Guanguiltagua - Quito,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H30,779345,9978026,,2785,3,La Pinta Y Amazonas,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H31,779345,9978026,,2785,2,La Pinta Y Amazonas,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H32,781289,9985952,,2911,1.5,Calle De Los Cipreses Y Helechos,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H33,790979,9976678,,2389,0,Tumbaco,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H34,790979,9976678,,2389,0,Tumbaco,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H35,777358,9975338,,2792,0,"Av. Pichincha Y Calle Chile, La Marín",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H36,777358,9975338,,2792,0,"Av. Pichincha Y Calle Chile, La Marín",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H37,780292,9978312,,2792,4,Calle Orton Y Av.Paul Rivet,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H38,780292,9978312,,2792,7,Calle Orton Y Av.Paul Rivet,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H39,784110,9976357,,2436,0,"San Patricio, Cumbayá",1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H40,780038,9978066,,2781,4,Av. 6 De Diciembre Y Pasaje La Paz,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H41,780038,9978066,,2781,5,Av. 6 De Diciembre Y Pasaje La Paz,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H42,781057,9989609,,2802,0,Carcelén Alto,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H43,781044,9981911,,2790,4,Río Coca Y Av. 6 De Diciembre,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H44,778127,9980590,,2906,6.5,Calle Mañosca Y Av. Occidental,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H45,780645,9980623,,2782,2.5,Calle La Razón,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H46,780645,9980623,,2782,4,Calle La Razón,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H47,780824,9979553,,2800,3,Av. Eloy Alfaro Y Catalina Aldaz,1,5,R12,Easting and Northing are estimated based on the description in the source
+T_QUMU_2015_H48,780824,9979553,,2800,4,Av. Eloy Alfaro Y Catalina Aldaz,1,5,R12,Easting and Northing are estimated based on the description in the source
+R_PLAZ_2016_H1,779617.9441,9987789.663,2751,2755,8,La Ofelia,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H2,778797.9074,9988408.796,2716.2,2722,5,Mariscal Sucre,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H3,778821.9094,9988402.793,2718.5,2722,5,Mariscal Sucre,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H4,777579.8572,9989338.982,2273,2742,10,Colinas Del Norte,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H5,777157.8924,9990412.112,2794.2,2875,10,Roldós,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H6,779603.9444,9987811.666,2750.2,2756,10,Pilona 1,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H7,779575.9414,9987811.669,2749.3,2756,8,Pilona 2,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H8,779476.9305,9987810.677,2746.1,2754,6,Pilona 3,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H9,779300.9298,9988030.715,2734,2740,7,Pilona 4,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H10,779102.921,9988180.748,2728,2734,6,Pilona 5,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H11,778972.9156,9988283.769,2724,2730,6,Pilona 6,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H12,778898.9123,9988338.781,2721.7,2727,3,Pilona 7,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H13,778833.9096,9988389.791,2719.8,2722,6,Pilona 8,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H14,778778.9069,9988427.8,2714.9,2720,4,Pilona 9,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H15,778750.9055,9988445.804,2714.1,2720,7,Pilona 10,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H16,778694.9032,9988490.813,2713.1,2720,15,Pilona 11,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H17,778518.8959,9988626.841,2721.7,2727,15,Pilona 12,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H18,778376.8902,9988737.863,2728.3,2734,13,Pilona 13,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H19,778202.8826,9988866.889,2732.1,2738,13,Pilona 14,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H20,778018.8751,9989007.917,2736,2726,12,Pilona 15,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H21,777928.8715,9989076.931,2728.8,2727,8,Pilona 16,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H22,777740.8638,9989217.959,2736,2742,15,Pilona 17,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H23,777479.8529,9989409.996,2793.1,2797,10,Pilona 18,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H24,777443.8538,9989469.004,2792.9,2798,2,Pilona 19,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H25,777442.8555,9989494.007,2791.9,2797,8,Pilona 20,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H26,777421.8586,9989564.015,2801.9,2812,8,Pilona 21,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H27,777383.8632,9989678.028,2938,2848,8,Pilona 22,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H28,777347.8688,9989806.043,2886,2881,10,Pilona 23,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H29,777323.8715,9989876.051,2898,2894,18,Pilona 24,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H30,777302.8744,9989947.059,2882.3,2892,15,Pilona 25,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H31,777230.8828,9990167.085,2859.4,2866,8,Pilona 26,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H32,777191.8884,9990304.1,2861.1,2870,15,Pilona 27,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+R_PLAZ_2016_H33,777161.8903,9990375.109,2873,2878,10,Pilona 28,1,1,R13,Easting and Northing converted into WGS84 UTM 17S
+B_FALC_2017_S1,774129.42,9969786.59,,2856,0,Solanda,1,2,R14,
+B_FALC_2017_S2,776641.9,9972714.06,,2842,0,Chimbacalle,1,2,R14,
+B_FALC_2017_S3,777579.44,9978134.2,,2858,0,La Gasca,1,2,R14,
+B_FALC_2017_S4,779166.84,9981621.05,,2849,0,Quito Tenis,1,2,R14,
+B_FALC_2017_S5,778269.84,9984390.85,,2868,0,Andalucía,1,2,R14,
+B_FALC_2017_S6,778905.06,9989137.7,,2692,0,Condado,1,2,R14,
+B_FALC_2017_S7,777156.65,9974842.5,,2802,0,Liceo Fernandez Madrid,1,2,R14,
+B_FALC_2017_S8,777166.85,9975231.72,,2798,0,Escuela Sucre,1,2,R14,
+B_FALC_2017_S9,772330.5,9968305.5,,2908,0,Quitumbe,1,2,R14,
+B_FALC_2017_S10,773182,9968919.5,,2878,0,Moran Valverde,1,2,R14,
+B_FALC_2017_S11,773073.5,9970170.5,,2861,0,Solanda,1,2,R14,
+B_FALC_2017_S12,774490,9972250.5,,2827,0,El Calzado,1,2,R14,
+B_FALC_2017_S13,776045.5,9973075.5,,2816,0,El Recreo,1,2,R14,
+B_FALC_2017_S14,775898,9974343.5,,2967,0,La Magdalena,1,2,R14,
+B_FALC_2017_S15,777100.5,9975659.5,,2813,0,San Francisco,1,2,R14,
+B_FALC_2017_S16,778193,9977027,,2803,0,La Alameda,1,2,R14,
+B_FALC_2017_S17,778331.5,9978873.5,,2842,0,U Central,1,2,R14,
+B_FALC_2017_S18,780137,9979837.5,,2782,0,La Pradera,1,2,R14,
+B_FALC_2017_S19,780651,9980530,,2784,0,La Carolina,1,2,R14,
+B_FALC_2017_S20,780245.5,9981217.5,,2783,0,Inaquito,1,2,R14,
+B_FALC_2017_S21,780250,9981607,,2783,0,Jipijapa,1,2,R14,
+B_FALC_2017_S22,779751,9983577.5,,2806,0,El Labrador,1,2,R14,
+B_FALC_2017_S23,781434,9980537,,2853,0,Colegio Benalcázar,1,2,R14,Easting and Northing are estimated based on the description in the source
+B_FALC_2017_S24,777863,9976840,,2810,0,Escuela Espejo,1,2,R14,Easting and Northing are estimated based on the description in the source
+B_FALC_2017_S25,783616.62,9979865.47,,2739,0,Parque Metropolitano,1,2,R14,
+R_VALV_2002_H1,770709,9968873,,3025,16.5,F1,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H2,773537,9973851,,3040,26,F2,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H3,776885,9975568,,2820,20,F3,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H4,777823,9980685,,2950,14,F4,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H5,777517,9983574,,3001,10,F5,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H6,776370,9986023,,3053,15,F6,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H7,774379,9975292,,3202,6,F7,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H8,773691,9967772,,2888,25,L1,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H9,771971,9969576,,2886,25,L2,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H10,780271,9980780,,2781,29,L3,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H11,780116,9978690,,2773,15,L4,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H12,779544,9984938,,2814,13,L5,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H13,776519,9969330,,3109,28,Q1,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H14,784324,9985737,,2620,13,Q2n,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H15,780193,9976013,,2726,20,Q2s,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H16,783635,9987445,,2669,15,Q3,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H17,783712,9991017,,2525,5,Q4,1,1,R15,Easting and Northing are estimated based on the description in the source
+R_VALV_2002_H18,771929,9963556,,3075,28,Q5,1,1,R15,Easting and Northing are estimated based on the description in the source
+T_PLZA_1987_S1,781666,9979618,,2906,0,Bellavista And Guangilagua,1,5,R16,Easting and Northing are estimated based on the description in the source
+T_PLZA_1987_S2,781666,9979618,,2906,0,Bellavista And Guangilagua,1,5,R16,Easting and Northing are estimated based on the description in the source
+T_PLZA_1987_S3,781666,9979618,,2906,0,Bellavista And Guangilagua,1,5,R16,Easting and Northing are estimated based on the description in the source
+T_PLZA_1987_S4,781666,9979618,,2906,0,Bellavista And Guangilagua,1,5,R16,Easting and Northing are estimated based on the description in the source
+T_PLZA_1987_S5,781666,9979618,,2906,0,Bellavista And Guangilagua,1,5,R16,Easting and Northing are estimated based on the description in the source
+T_GISC_2018_H1,776823.1733,9984183.197,,3057,30,Flancos Pichincha Norte,1,1,R17,
+T_GISC_2018_H2,771379.0399,9970552.212,,2980,30,Flancos Pichincha Sur,1,1,R17,
+T_GISC_2018_H3,778565.1575,9988672.382,,2720,30,Conos De Deyección Norte,1,1,R17,
+T_GISC_2018_H4,771793.9848,9963864.167,,3065,40,Conos De Deyección Sur,1,1,R17,
+T_GISC_2018_H5,785685.9786,9975908.674,,2378,50,Cumbayá (Valle Del DMQ),1,1,R17,
+T_GISC_2018_H6,774099.6233,9970095.925,,2856,30,Turubamba (Zona Al Sur),1,1,R17,
+T_GISC_2018_H7,783568.8994,9999510.725,,2460,30,Cercano Al Río Monjas En El Norte,1,1,R17,
+T_GISC_2018_H8,787533.4917,9992904.081,,2748,30,Calderón (Zona Sobre La Loma BC),1,1,R17,
+T_GISC_2018_H9,786670.8707,9988526.982,,2666,50,Prueba 1,1,1,R17,
+T_GISC_2018_H10,782661.3873,9978760.61,,2676,30,Cercano Al Peaje De Guayasamín,1,1,R17,
+T_GISC_2018_H11,778016.1051,9971491.903,,3080,30,Cangahua Sur Al,1,1,R17,
+T_GISC_2018_H12,775788.4107,9965276.233,,3131,30,Norte,1,1,R17,
+T_GISC_2018_H13,787168.8696,9986771.714,,2567,30,Cangahua Sur Al Sur,1,1,R17,
+T_GISC_2018_H14,781857.5451,9964572.222,,2500,30,Prueba 2,1,1,R17,
+T_GISC_2018_H15,793292.8614,9986483.448,,2367,30,Al Sur Del Volcán Ilaló,1,1,R17,
+T_GISC_2018_H16,790950.161,9976707.493,,2387,50,Aeropuerto Nuevo,1,1,R17,
+T_GISC_2018_H17,794085.1292,9976113.766,,2513,30,Tumbaco (Valle Del DMQ) Cangahua Sobre,1,1,R17,
+T_GISC_2018_H18,783255.1544,9967413.478,,2461,30,Chiche (Cercano Al Río Chiche),1,1,R17,
+T_GISC_2018_H19,789158.2399,9988409.065,,2373,30,Lahares Del Cotopaxi,1,1,R17,
+T_GISC_2018_H20,789001.3788,9993354.268,,2555,30,Coluvial 1,1,1,R17,
+T_MACH_2012_H1,772975,9969151,2871,2871,15.4,Coluvial 2,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H2,772975,9969151,2870,2871,15,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H3,772975,9969151,2870,2871,15,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H4,772975,9969151,2869,2871,15,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H5,772975,9969151,2870,2871,15,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H6,772975,9969151,2870,2871,15,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H7,772975,9969151,2870,2871,15,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H8,772975,9969151,2869,2871,15.4,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H9,772975,9969151,2870,2871,7.8,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H10,772975,9969151,2870,2871,10.2,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H11,772975,9969151,2869,2871,13.2,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H12,772975,9969151,2868,2871,13.6,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H13,772975,9969151,2868,2871,13.6,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H14,772975,9969151,2867,2871,13.6,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H15,772975,9969151,2869,2871,13.8,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H16,772975,9969151,2867,2871,13.2,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H17,772975,9969151,2866,2871,12.6,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H18,772975,9969151,2865,2871,13,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H19,772975,9969151,2864,2871,14.6,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H20,772975,9969151,2864,2871,14.8,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H21,772975,9969151,2863,2871,16,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H22,772975,9969151,2869,2871,15.2,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S
+T_MACH_2012_H23,772975,9969151,2865,2871,30,SMQ-8,1,1,R18,Easting and Northing converted into WGS84 UTM 17S

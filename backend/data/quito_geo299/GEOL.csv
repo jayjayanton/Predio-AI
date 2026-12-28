@@ -1,0 +1,68 @@
+LOCA_ID,GEOL_TOP,GEOL_BASE,GEOL_LEG,GEOL_ORIG
+T_ARMO_2016_H1,1.0,1.5,303,Low plasticity sandy silt
+T_ARMO_2016_H1,4.0,4.5,303,Dark brown low plasticity sandy silt
+T_ARMO_2016_H1,5.0,5.3,207,Silty clayey sand
+T_ARMO_2016_H1,5.3,5.8,303,Low plasticity sandy silt
+T_ARMO_2016_H1,7.0,7.5,303,Dark brown low plasticity sandy silt
+T_ARMO_2016_H1,9.0,9.5,303,Dark brown low plasticity sandy silt
+T_ARMO_2016_H2,1.0,1.5,303,Dark brown silty sand
+T_ARMO_2016_H2,3.0,3.5,303,Dark brown low plasticity sandy silt
+T_ARMO_2016_H2,5.0,5.5,303,Dark brown low plasticity sandy silt
+T_ARMO_2016_H2,7.0,7.5,303,Dark brown low plasticity sandy silt
+T_ARMO_2016_H2,9.0,9.5,303,Dark brown low plasticity sandy silt
+T_ARMO_2016_H3,1.0,1.5,303,Dark brown sandy silt with pumice
+T_ARMO_2016_H3,3.0,3.5,303,Dark brown sandy silt with pumice
+T_ARMO_2016_H3,5.0,5.5,303,Grey sandy silt
+T_ARMO_2016_H3,5.5,6.0,303,Dark brown sandy silt
+T_ARMO_2016_H3,7.0,7.5,301,Dark brown silt
+T_ARMO_2016_H3,9.0,9.5,303,Sandy silt
+T_ARMO_2016_H4,1.0,1.5,303,Dark brown sandy silt
+T_ARMO_2016_H4,3.0,3.5,301,Dark brown silt
+T_ARMO_2016_H4,5.0,5.5,301,Dark brown silt
+T_ARMO_2016_H4,5.3,5.8,301,Dark brown silt
+T_ARMO_2016_H4,7.0,7.5,301,Dark brown silt
+T_ARMO_2016_H4,9.0,9.5,303,Light gray sandy silt
+T_ARMO_2016_H5,1.0,1.5,303,Dark brown sandy silt
+T_ARMO_2016_H5,2.0,2.5,201,low plasticity clay
+T_ARMO_2016_H5,2.5,3.0,301,Light brown silt
+T_ARMO_2016_H5,5.0,5.5,301,brown silt
+T_ARMO_2016_H5,6.0,6.5,301,"silt,  (Shellby)"
+T_ARMO_2016_H5,6.5,7.0,301,light brown silt
+T_ARMO_2016_H5,8.0,8.5,403,silty sand
+T_ARMO_2016_H5,9.5,10.0,301,high plasticity silt
+T_ARMO_2016_H6,1.0,1.5,303,Sandy silt
+T_ARMO_2016_H6,3.0,3.5,301,Dark brown silt
+T_ARMO_2016_H6,8.5,9.0,301,Dark brown silt
+T_ARMO_2016_H6,10.0,10.5,301,Dark brown silt
+T_ARMO_2016_H7,1.0,1.5,303,Light brown low moisture sandy silt
+T_ARMO_2016_H7,3.0,3.5,303,Light brown low moisture sandy silt
+T_ARMO_2016_H7,5.0,5.5,403,Silty sand
+T_ARMO_2016_H8,1.0,1.5,303,Low moisture brown sandy silt
+T_ARMO_2016_H8,3.0,3.5,401,Loamy sand
+T_ARMO_2016_H8,5.2,5.7,401,Loamy sand
+T_ARMO_2016_H8,8.0,8.5,401,Loamy sand
+T_ARMO_2016_H9,1.0,1.5,301,Dark brown silt
+T_ARMO_2016_H9,3.0,3.5,301,Brown silt
+T_ARMO_2016_H9,5.5,6.0,402,Light brown clay sand
+T_ARMO_2016_H9,8.0,8.5,402,Clayey sand light brown and damp
+T_AGUI_2017_H1,0.0,0.0,303,Sandy silt
+T_AGUI_2017_H2,0.0,0.0,403,Silty loamy sand
+T_AGUI_2017_H3,0.0,0.0,303,Sandy silt
+T_AGUI_2017_H4,0.0,0.0,203,Light sandy clay
+T_AGUI_2017_H5,0.0,0.0,303,Sandy silt with high plasticity
+T_AGUI_2017_H6,0.0,0.0,403,Silty sand
+T_AGUI_2017_H7,0.0,0.0,303,Sandy silt with high plasticity
+T_AGUI_2017_H8,0.0,0.0,305,Organic silt
+T_AGUI_2017_H9,0.0,0.0,403,Poorly graded silty sand
+T_AGUI_2017_H10,0.0,0.0,403,Well graded silty sand
+T_FLAN_2018_S1,0.0,0.0,303,"fine-grained soils inorganic silt, rock dust silts sandy or clayey slightly plastic"
+T_FLAN_2018_S2,0.0,0.0,303,"fine-grained soils inorganic silt, rock dust silts sandy or clayey slightly plastic"
+T_FLAN_2018_S3,0.0,0.0,204,"fine-grained soils Inorganic clays of low or medium plasticity, clays with gravel or sand, silty and poor clays"
+T_MAGA_2012_S1,0.0,0.0,303,"Sandy silt, with pumice, light brown in color"
+T_MAGA_2012_S2,0.0,0.0,303,"Sandy silt, with pumice, with hardened lumps of the same material, dark brown in color"
+T_MAGA_2012_S3,0.0,0.0,203,"Slightly sandy clay, with pumice, light brown in color"
+T_MAGA_2012_S4,0.0,0.0,203,"Slightly sandy clay, with pumice, with hardened lumps of the same material, yellowish brown in color"
+T_MAGA_2012_S5,0.0,0.0,203,"Slightly sandy clay, light brown in color"
+T_MAGA_2012_S6,0.0,0.0,303,"Sandy silt, with pumice, with lumps of the same material, dark brown in color"
+T_MAGA_2012_S7,0.0,0.0,203,"Slightly sandy clay, with pumice, with hardened lumps of the same material, dark brown in color"
+T_MAGA_2012_S8,0.0,0.0,303,"Sandy silt, with pumice, with hardened lumps of the same material, yellowish light brown in color"

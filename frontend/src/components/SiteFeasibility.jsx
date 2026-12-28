@@ -4,8 +4,9 @@ import './SiteFeasibility.css';
 
 const projects=[['apartments','Conjunto de departamentos'],['housing','Vivienda residencial'],['subdivision','Urbanización / subdivisión'],['commercial','Proyecto comercial']];
 const sections=[
-  ['Imagen del sitio',['imagery']],
-  ['Terreno y geología',['slope','geology','geology_detail','deposits','faults']],
+  ['Entorno catastral e imagen del sitio',['cadastre_context','imagery']],
+  ['Terreno y geología cartografiada',['slope','geology','geology_detail','deposits','faults']],
+  ['Subsuelo y geotecnia',['subsurface']],
   ['Amenazas naturales',['landslide','flood','subsidence','volcanic','ashfall']],
   ['Accesos, agua e infraestructura',['road_main','road_local','road_projected','road_approved','water','ravine','moisture']]
 ];
@@ -37,6 +38,15 @@ function LayerCard({layer}){
     <p className="sf-layer-summary">{layer.summary}</p>
     {m.classes&&<div className="sf-bars" aria-label="Distribución de pendientes por celdas"><div className="sf-bar-track">{m.classes.map((c,i)=><i key={c.label} style={{width:c.percent+'%',background:['#468364','#a3bb75','#e8cd79','#d69155','#a84b42'][i]}}/>)}</div><div className="sf-bar-labels">{m.classes.map((c,i)=><span key={c.label}><i style={{background:['#468364','#a3bb75','#e8cd79','#d69155','#a84b42'][i]}}/>{c.label} · {c.percent}%</span>)}</div></div>}
     {Array.isArray(m.hits)&&m.hits.length>0&&<details><summary>Ver intersecciones y atributos ({m.hits.length})</summary><ul>{m.hits.map((h,i)=><li key={i}><strong>{h.class}</strong>{h.area_percent!=null?' · '+h.area_percent+'% de superficie por clase':' · punto de referencia'}{Object.entries(h.attributes||{}).map(([k,v])=><div key={k}>{k}: {v}</div>)}</li>)}</ul></details>}
+    {layer.profile_image&&<details><summary>Ver perfil geotécnico histórico cercano (USCS y SPT)</summary><img className="sf-location-map" loading="lazy" src={imgSrc(layer.profile_image)} alt="Perfil histórico de intervalos USCS y resultados SPT del sitio de origen, no del predio"/></details>}
+    {Array.isArray(m.sites)&&m.sites.length>0&&<details><summary>Ver observaciones geotécnicas seleccionadas ({m.sites.length})</summary><p>Datos de sitios históricos cercanos, no ensayos del predio. Profundidades referidas al terreno de origen.</p>{m.sites.map(site=><details key={site.id} style={{marginTop:8}}><summary>{site.map_label}. {site.id} · {fmt(site.distance_m,' m')}</summary><p>Profundidad final registrada: {fmt(site.final_depth_m,' m')}. Referencia: {site.source_ref||'No informada'}. {site.location_note}</p>{[
+      ['geology','Descripción litológica',v=>fmt(v.top_m,' m')+'–'+fmt(v.base_m,' m')+': '+v.description],
+      ['uscs','Clasificación USCS',v=>fmt(v.top_m,' m')+'–'+fmt(v.base_m,' m')+': '+v.class],
+      ['spt','SPT',v=>fmt(v.depth_m,' m')+': N='+fmt(v.n)+', N60='+fmt(v.n60)],
+      ['vs30','Vs30',v=>fmt(v.value_m_s,' m/s')+' · '+(v.note||'Método no indicado')],
+      ['moisture','Humedad histórica de muestra',v=>fmt(v.depth_m,' m')+': '+fmt(v.moisture_pct,'%')],
+      ['velocity','Velocidad de onda S',v=>fmt(v.top_m,' m')+'–'+fmt(v.base_m,' m')+': '+fmt(v.value_m_s,' m/s')]
+    ].map(([key,label,render])=>site.records[key]?.length>0&&<div key={key}><strong>{label}</strong><ul>{site.records[key].map((v,i)=><li key={i}>{render(v)}</li>)}</ul></div>)}</details>)}</details>}
     <p className="sf-source-note">{layer.detail}</p>
     <a href={layer.source} target="_blank" rel="noopener noreferrer">Consultar fuente ↗</a>
   </article>
@@ -95,7 +105,7 @@ export default function SiteFeasibility({api,initialFile}){
   const count=result?.layers.filter(l=>l.status==='available').length||0;
   return <section className="sf-workspace">
     <header className="sf-hero">
-      <div><p className="sf-kicker">PREDIOAI · DESARROLLO INMOBILIARIO</p><h1>Análisis territorial</h1><p>Evalúa el terreno antes de diseñar. Cruza el IRM con cartografía de relieve, geología, amenazas y accesos para orientar un anteproyecto.</p></div>
+      <div><p className="sf-kicker">PREDIOAI · DESARROLLO INMOBILIARIO</p><h1>Análisis territorial</h1><p>Evalúa el terreno antes de diseñar. Cruza el IRM con catastro, imágenes satelitales, relieve, geología, evidencia geotécnica, amenazas y accesos para orientar un anteproyecto.</p></div>
       <span className="sf-hero-tag">Quito · Prefactibilidad</span>
     </header>
     <div className="sf-intake">
@@ -114,10 +124,10 @@ export default function SiteFeasibility({api,initialFile}){
     {job&&<section className="sf-batch" aria-label="Resumen de estudios">
       <div className="sf-result-head"><div><h2>{job.total===1?'Estado del estudio':'Comparación de predios'}</h2><p>{job.finished_count} de {job.total} IRM procesados · {completed.length} informes disponibles</p></div>{job.pdf&&<button type="button" className="sf-primary" onClick={()=>downloadPdf(job.pdf,'PredioAI_Informe_Territorial_Conjunto.pdf')}>↓ Descargar {job.total===1?'informe conjunto':'PDF conjunto'}</button>}</div>
       {job.warning&&<p role="alert">{job.warning}</p>}
-      <div className="sf-batch-scroll"><table><thead><tr><th>IRM / predio</th><th>Estado</th><th>Área catastral</th><th>Pendiente mediana</th><th>Geología</th><th>Imagen RGB</th><th>Informe</th></tr></thead><tbody>{job.entries.map(e=>{
+      <div className="sf-batch-scroll"><table><thead><tr><th>IRM / predio</th><th>Estado</th><th>Área catastral</th><th>Pendiente mediana</th><th>Geología superficial</th><th>SPT cercano</th><th>Imagen RGB</th><th>Informe</th></tr></thead><tbody>{job.entries.map(e=>{
         const r=e.result;const hits=layerMetric(r,'geology','hits');
         const status={pending:'En espera',processing:'Procesando',completed:'Completado',failed:'No disponible',duplicate:'Duplicado',cancelled:'Cancelado'}[e.status]||e.status;
-        return <tr key={e.index} className={r&&selected===e.index?'sf-selected':''}><th scope="row">{r?<button type="button" className="sf-batch-select" aria-pressed={selected===e.index} onClick={()=>setSelected(e.index)}>Predio {e.predio}</button>:e.predio?'Predio '+e.predio:'IRM '+(e.index+1)}{e.error&&<small>{e.error}</small>}</th><td>{status}</td><td>{fmt(r?.parcel?.area_m2,' m²')}</td><td>{fmt(layerMetric(r,'slope','slope_median_pct'),'%')}</td><td>{hits?.map(h=>h.class).join(', ')||'—'}</td><td>{layerMetric(r,'imagery','acquisition_date')||'—'}</td><td>{r&&<button type="button" className="sf-secondary" onClick={()=>downloadReport(r)}>PDF</button>}</td></tr>
+        return <tr key={e.index} className={r&&selected===e.index?'sf-selected':''}><th scope="row">{r?<button type="button" className="sf-batch-select" aria-pressed={selected===e.index} onClick={()=>setSelected(e.index)}>Predio {e.predio}</button>:e.predio?'Predio '+e.predio:'IRM '+(e.index+1)}{e.error&&<small>{e.error}</small>}</th><td>{status}</td><td>{fmt(r?.parcel?.area_m2,' m²')}</td><td>{fmt(layerMetric(r,'slope','slope_median_pct'),'%')}</td><td>{hits?.map(h=>h.class).join(', ')||'—'}</td><td>{fmt(layerMetric(r,'subsurface','nearest_spt_m'),' m')}</td><td>{layerMetric(r,'imagery','acquisition_date')||'—'}</td><td>{r&&<button type="button" className="sf-secondary" onClick={()=>downloadReport(r)}>PDF</button>}</td></tr>
       })}</tbody></table></div>
       {completed.length>1&&<p className="sf-source-note">Selecciona un predio para revisar las capas y recomendaciones. La comparación no presupone unificación de terrenos ni una clasificación de inversión.</p>}
     </section>}
@@ -128,7 +138,7 @@ export default function SiteFeasibility({api,initialFile}){
       </div>
       <div className="sf-alert"><strong>Prefactibilidad condicionada</strong><p>{result.conclusion} {count} de {result.layers.length} capas con evidencia cartográfica devuelta; consulta {result.generated_at.slice(0,10)}.</p></div>
       <div className="sf-overview">
-        <div className="sf-panel"><h3>Localización</h3>{(result.layers.find(l=>l.key==='imagery')?.image||result.map)?<img className="sf-location-map" src={imgSrc(result.layers.find(l=>l.key==='imagery')?.image||result.map)} alt="Mapa del predio, punto referencial, escala y norte"/>:<p>Localización no disponible.</p>}<p>{result.parcel.note}</p>{result.reference&&<p className="sf-coordinate">{result.reference.latitude.toFixed(7)}, {result.reference.longitude.toFixed(7)} · WGS84</p>}<a href={result.parcel.source} target="_blank" rel="noopener noreferrer">Fuente catastral ↗</a></div>
+        <div className="sf-panel"><h3>Localización</h3>{(result.layers.find(l=>l.key==='imagery')?.image||result.map)?<img className="sf-location-map" src={imgSrc(result.layers.find(l=>l.key==='imagery')?.image||result.map)} alt="Mapa del predio, punto referencial, escala y norte"/>:<p>Localización no disponible.</p>}<p>{result.parcel.note}</p>{result.reference&&<p className="sf-coordinate">{result.reference.latitude.toFixed(7)}, {result.reference.longitude.toFixed(7)} · WGS84</p>}<a href={result.parcel.source} target="_blank" rel="noopener noreferrer">Fuente catastral ↗</a>{result.satellite_url&&<p><a href={result.satellite_url} target="_blank" rel="noopener noreferrer">Abrir imagen satelital de mayor detalle en Google Maps ↗</a><small> · Visor externo; resolución y fecha dependen del proveedor.</small></p>}</div>
         <div className="sf-panel"><h3>Información del IRM</h3><dl className="sf-metrics">
           <Metric name="Área escritura" value={fmt(result.irm.area,' m²')}/><Metric name="Área catastral calculada" value={fmt(result.parcel.area_m2,' m²')}/>
           <Metric name="COS PB" value={fmt(result.irm.cos_pb,'%')}/><Metric name="COS total" value={fmt(result.irm.cos_total,'%')}/>

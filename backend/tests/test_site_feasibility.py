@@ -104,3 +104,41 @@ def test_batch_automatic_results_and_failed_irm(monkeypatch):
             assert "247315" in doc[0].get_text() and "247316" in doc[0].get_text()
         assert client.get("/api/site-feasibility/jobs/invalid").status_code==404
     main._SITE_JOBS.clear()
+
+
+def test_geotechnical_context_distinguishes_observations_from_parcel():
+    from app.site_feasibility import geotech_context
+    ref=geographic(PILOT)
+    parcel=ref.buffer(.0002)
+    result=geotech_context(parcel,ref)
+    m=result["metrics"]
+    assert result["status"]=="available" and m["location_count"]>0
+    assert 0<m["nearest_m"]<m["nearest_spt_m"]<2000
+    assert m["within_mapped_parcel_count"]==0
+    spt=next(s for s in m["sites"] if s["records"]["spt"])
+    assert spt["final_depth_m"]>0
+    assert any(s["final_depth_m"]==0 for s in m["sites"])
+    assert result["image"] and "No se interpola" in result["detail"]
+
+
+def test_cadastral_neighbors_are_distance_filtered_and_exclude_subject(monkeypatch):
+    import asyncio
+    from shapely.geometry import mapping
+    from app import site_feasibility as sf
+    p=box(-78.459,-.124,-78.458,-.123)
+    def feature(pid,geom):return {"properties":{"predio":pid},"geometry":mapping(geom)}
+    async def query(*args,**kwargs):
+        return [feature(247315,p),feature(2,box(-78.458,-.124,-78.4578,-.123)),feature(2,box(-78.4578,-.124,-78.4576,-.123)),feature(3,box(-78.440,-.124,-78.439,-.123))]
+    monkeypatch.setattr(sf,"query",query)
+    result=asyncio.run(sf.cadastre_context(None,p,p.centroid,"247315"))
+    assert result["metrics"]["neighbor_count"]==1
+    assert result["metrics"]["radius_m"]==250 and result["image"]
+
+
+def test_satellite_url_is_external_and_centers_target():
+    from app.site_feasibility import satellite_link
+    from urllib.parse import urlparse,parse_qs
+    url=urlparse(satellite_link(Point(-78.4581,-.1234)))
+    assert url.hostname=="www.google.com"
+    args=parse_qs(url.query)
+    assert args["basemap"]==["satellite"] and args["center"]==["-0.1234000,-78.4581000"]
